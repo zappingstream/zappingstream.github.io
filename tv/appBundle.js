@@ -3,7 +3,7 @@
  * SDK version: 5.5.7
  * CLI version: 2.14.2
  * 
- * Generated: Fri, 27 Nov 2026 13:09:54 GMT
+ * Generated: Wed, 02 Dec 2026 21:01:12 GMT
  */
 
 var APP_com_domain_app_ZappingStream = (function () {
@@ -6671,13 +6671,19 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
   }
 
+  let manualRefreshVersion = 0;
+  const bumpImageCacheVersion = () => {
+    manualRefreshVersion++;
+  };
   const getFreshImage = (url, dateString) => {
     if (!url) return '';
-    if (!dateString) return url;
-    const parsed = new Date(dateString).getTime();
-    if (isNaN(parsed)) return url;
+    // Ventana estable de 5 minutos para vivos (o más reciente si LastActivityAt cambió hace segundos)
+    const fiveMinBucket = Math.floor(Date.now() / (5 * 60 * 1000));
+    const parsed = dateString ? new Date(dateString).getTime() : 0;
+    const datePart = !isNaN(parsed) && parsed > 0 ? parsed : 0;
+    const token = "".concat(datePart, "_").concat(fiveMinBucket, "_").concat(manualRefreshVersion);
     const separator = url.indexOf('?') !== -1 ? '&' : '?';
-    return "".concat(url).concat(separator, "t=").concat(parsed);
+    return "".concat(url).concat(separator, "t=").concat(token);
   };
   const formatBannerUrl = bannerUrl => {
     if (!bannerUrl) return '';
@@ -6686,19 +6692,24 @@ var APP_com_domain_app_ZappingStream = (function () {
   };
 
   /**
-   * Optimiza imágenes para Smart TV:
-   * - Reduce resolución al tamaño real de cada componente (ahorro masivo de VRAM)
-   * - Usa JPEG comprimido (decodificación mucho más liviana en CPUs de TV que WebP)
-   * - Fuerza cabeceras CORS válidas mediante wsrv.nl para no romper texturas WebGL
+   * Optimiza imágenes para Smart TV y evita miniaturas congeladas en radios 24/7:
+   * - En zappingstream.com (web) el navegador pide directo a YouTube; en TV pasamos por wsrv.nl (WebGL CORS).
+   * - wsrv.nl cachea por defecto hasta 1 año si la URL no cambia, y en radios 24/7 LastActivityAt no cambia.
+   * - Agregamos una ventana temporal estable (5 min en vivos, 1 h en logos/portadas + botón Actualizar)
+   *   para romper la caché vieja de wsrv.nl sin recargar texturas mientras se hace scroll.
    */
   const getOptimizedImageUrl = function (url) {
     let width = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 320;
     let dateString = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : '';
     let quality = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : 68;
     if (!url) return '';
-    let src = url.replace(/(maxresdefault|hqdefault|sddefault)\.jpg/i, 'mqdefault.jpg');
+    let src = url.replace(/(maxresdefault|hqdefault|sddefault)(_live)?\.jpg/i, 'mqdefault$2.jpg');
     if (dateString) {
       src = getFreshImage(src, dateString);
+    } else {
+      const hourBucket = Math.floor(Date.now() / (60 * 60 * 1000));
+      const separator = src.indexOf('?') !== -1 ? '&' : '?';
+      src = "".concat(src).concat(separator, "t=").concat(hourBucket, "_").concat(manualRefreshVersion);
     }
     if (src.indexOf('ytimg.com') !== -1 || src.indexOf('youtube.com') !== -1 || src.indexOf('ggpht.com') !== -1 || src.indexOf('googleusercontent.com') !== -1) {
       return "https://wsrv.nl/?url=".concat(encodeURIComponent(src), "&w=").concat(width, "&q=").concat(quality, "&output=jpg");
@@ -7014,9 +7025,13 @@ var APP_com_domain_app_ZappingStream = (function () {
     if (forceRefresh) {
       verifiedVideoIds.clear();
       validatedDayKeys.clear();
+      bumpImageCacheVersion();
     }
     try {
-      const response = await fetch(API_URL$1);
+      const freshUrl = "".concat(API_URL$1, "?_t=").concat(Date.now());
+      const response = await fetch(freshUrl, {
+        cache: 'no-store'
+      });
       if (!response.ok) {
         throw new Error("Error HTTP: ".concat(response.status, " - ").concat(response.statusText));
       }
@@ -7300,11 +7315,11 @@ var APP_com_domain_app_ZappingStream = (function () {
           color: 0x22ffffff
         },
         Logo: {
-          x: 64,
-          y: 10,
-          w: 124,
-          h: 76,
-          src: Utils.asset('images/logo.png')
+          x: 60,
+          y: 9,
+          w: 149,
+          h: 78,
+          src: window.location && window.location.protocol.indexOf('http') === 0 ? "".concat(Utils.asset('images/logo.png'), "?v=2") : Utils.asset('images/logo.png')
         },
         Controls: {
           x: 0,
@@ -7312,19 +7327,19 @@ var APP_com_domain_app_ZappingStream = (function () {
           ModeCards: {
             type: NavPill,
             ref: 'ModeCards',
-            x: 216,
-            w: 132,
+            x: 226,
+            w: 128,
             variant: 'tab'
           },
           ModeGrid: {
             type: NavPill,
             ref: 'ModeGrid',
-            x: 358,
-            w: 214,
+            x: 364,
+            w: 210,
             variant: 'tab'
           },
           Sep1: {
-            x: 588,
+            x: 590,
             y: 11,
             w: 1,
             h: 28,
@@ -7799,7 +7814,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       const bannerFormatted = channel.ChannelBannerUrl ? formatBannerUrl(channel.ChannelBannerUrl) : '';
       const isBannerPhoto = Boolean(!isLive && bannerFormatted);
       const rawBackdrop = isLive ? mainActive.ThumbnailUrl || bannerFormatted || channel.ChannelImgUrl || '' : bannerFormatted || channel.LatestPreviewThumb || channel.ChannelImgUrl || '';
-      const nextSrc = rawBackdrop ? getOptimizedImageUrl(rawBackdrop, isBannerPhoto ? 640 : 480, isLive ? channel.LastActivityAt : '', 66) : '';
+      const nextSrc = rawBackdrop ? getOptimizedImageUrl(rawBackdrop, isBannerPhoto ? 640 : 480, isLive ? channel.LastActivityAt || 'live' : '', 66) : '';
       if (this._backdropTimer) {
         clearTimeout(this._backdropTimer);
         this._backdropTimer = null;
@@ -9112,7 +9127,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       this.tag('CardBody.VideoWrapper').item = {
         imageUrl: rawImageUrl,
         isLogoMode: !hasStreamThumb,
-        cacheKey: ev.Live ? ev.channel.LastActivityAt : '',
+        cacheKey: ev.Live ? ev.channel.LastActivityAt || 'live' : '',
         altText: ev.Title,
         fallbackText: ev.channel.ChannelName,
         isLive: Boolean(ev.Live),
@@ -9977,7 +9992,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       this.tag('Body.Thumb').item = {
         imageUrl: rawThumb,
         isLogoMode: !isLiveCard,
-        cacheKey: isLiveCard ? channel.LastActivityAt : '',
+        cacheKey: isLiveCard ? channel.LastActivityAt || 'live' : '',
         altText: mainActive ? mainActive.Title : channel.ChannelName,
         fallbackText: channel.ChannelName,
         isLive: Boolean(isLiveCard && mainActive.Live !== false),
@@ -10904,6 +10919,37 @@ var APP_com_domain_app_ZappingStream = (function () {
             x: 0,
             y: 1032,
             zIndex: 15
+          },
+          RefreshToast: {
+            mountX: 1,
+            x: 1856,
+            y: 112,
+            w: 360,
+            h: 48,
+            alpha: 0,
+            zIndex: 25,
+            rect: true,
+            color: 0xf0141418,
+            Accent: {
+              x: 0,
+              y: 0,
+              w: 5,
+              h: 48,
+              rect: true,
+              color: COLORS.NETFLIX_RED
+            },
+            Label: {
+              mountY: 0.5,
+              x: 20,
+              y: 25,
+              text: {
+                text: '',
+                fontSize: 18,
+                fontStyle: 'bold',
+                fontFace: TYPOGRAPHY.FONT_FAMILY,
+                textColor: COLORS.TEXT_WHITE
+              }
+            }
           }
         },
         Overlays: {
@@ -10941,6 +10987,10 @@ var APP_com_domain_app_ZappingStream = (function () {
       this._citiesList = [];
       this._cityProvinceMap = {};
       this._isLoadingChannels = true;
+      this._isSilentRefreshing = false;
+      this._lastFetchedAt = 0;
+      this._pendingAutoRefresh = false;
+      this._toastTimer = null;
       this._searchText = '';
       this._selectedProvince = '';
       this._selectedCity = '';
@@ -10970,6 +11020,7 @@ var APP_com_domain_app_ZappingStream = (function () {
         this.tag('Overlays.Info').alpha = 0;
         this.tag('Overlays.Info').visible = false;
         this._refocus();
+        this._checkPendingRefreshOnHome();
       };
       this.tag('Overlays.Player').onClose = () => {
         this._focusedSection = 'content';
@@ -10978,19 +11029,127 @@ var APP_com_domain_app_ZappingStream = (function () {
         this.tag('Main').alpha = 1;
         this.tag('Background').alpha = 1;
         this._refocus();
+        this._checkPendingRefreshOnHome();
       };
+
+      // Auto-actualización cada 5 minutos estando en Home (y al despertar el TV de standby)
+      const AUTO_REFRESH_MS = 5 * 60 * 1000;
+      this._autoRefreshInterval = setInterval(() => {
+        if (this._isOnHomeScreen()) {
+          this._silentRefreshChannels();
+        } else {
+          this._pendingAutoRefresh = true;
+        }
+      }, AUTO_REFRESH_MS);
+      this._onVisibilityWake = () => {
+        if (document.visibilityState && document.visibilityState !== 'visible') return;
+        if (this._lastFetchedAt > 0 && Date.now() - this._lastFetchedAt >= AUTO_REFRESH_MS) {
+          if (this._isOnHomeScreen()) {
+            this._silentRefreshChannels();
+          } else {
+            this._pendingAutoRefresh = true;
+          }
+        }
+      };
+      document.addEventListener('visibilitychange', this._onVisibilityWake);
+      window.addEventListener('focus', this._onVisibilityWake);
       this._fetchChannels(false);
       this._fetchProvinces();
+    }
+    _detach() {
+      if (this._autoRefreshInterval) {
+        clearInterval(this._autoRefreshInterval);
+        this._autoRefreshInterval = null;
+      }
+      if (this._toastTimer) {
+        clearTimeout(this._toastTimer);
+        this._toastTimer = null;
+      }
+      if (this._onVisibilityWake) {
+        document.removeEventListener('visibilitychange', this._onVisibilityWake);
+        window.removeEventListener('focus', this._onVisibilityWake);
+      }
+    }
+    _isOnHomeScreen() {
+      return (this._focusedSection === 'content' || this._focusedSection === 'header') && !this._isLoadingChannels && !this._isSilentRefreshing;
+    }
+    _checkPendingRefreshOnHome() {
+      const AUTO_REFRESH_MS = 5 * 60 * 1000;
+      const isStale = this._lastFetchedAt > 0 && Date.now() - this._lastFetchedAt >= AUTO_REFRESH_MS;
+      if ((this._pendingAutoRefresh || isStale) && this._isOnHomeScreen()) {
+        this._pendingAutoRefresh = false;
+        this._silentRefreshChannels();
+      }
+    }
+    _showRefreshToast(message) {
+      let persistent = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : false;
+      let accentColor = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : COLORS.NETFLIX_RED;
+      if (this._toastTimer) {
+        clearTimeout(this._toastTimer);
+        this._toastTimer = null;
+      }
+      const boxW = Math.max(260, Math.round(message.length * 10.2) + 44);
+      this.tag('Main.RefreshToast').patch({
+        w: boxW,
+        alpha: 1,
+        Accent: {
+          color: accentColor
+        },
+        Label: {
+          text: {
+            text: message
+          }
+        }
+      });
+      if (!persistent) {
+        this._toastTimer = setTimeout(() => {
+          this.tag('Main.RefreshToast').alpha = 0;
+          this._toastTimer = null;
+        }, 3500);
+      }
+    }
+
+    /**
+     * Actualiza los canales en segundo plano sin ocultar la pantalla ni perder el foco del control remoto
+     */
+    async _silentRefreshChannels() {
+      if (this._isLoadingChannels || this._isSilentRefreshing) return;
+      this._isSilentRefreshing = true;
+      this._pendingAutoRefresh = false;
+      this._showRefreshToast('↻ Actualizando programación...', true, COLORS.ACCENT_BLUE);
+      this._updateHeaderAndFooterOnly();
+      try {
+        const freshChannels = await getChannels({
+          forceRefresh: true
+        });
+        this._allChannels = freshChannels;
+        this._lastFetchedAt = Date.now();
+        this._filterChannelsArray();
+        if (this._focusedSection !== 'player') {
+          this._updateUI();
+          this._refocus();
+        }
+        this._showRefreshToast('✓ Programación actualizada', false, COLORS.NETFLIX_RED);
+      } catch (err) {
+        console.error('Error en auto-actualización:', err);
+        this._showRefreshToast('⚠ Actualice la data desde "Actualizar"', true, COLORS.NETFLIX_RED);
+      } finally {
+        this._isSilentRefreshing = false;
+        this._updateHeaderAndFooterOnly();
+      }
     }
     async _fetchChannels() {
       let forceRefresh = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : false;
       try {
         this._isLoadingChannels = true;
+        this._pendingAutoRefresh = false;
+        this.tag('Main.RefreshToast').alpha = 0;
         this._updateUI();
         const freshChannels = await getChannels({
           forceRefresh
         });
         this._allChannels = freshChannels;
+        this._lastFetchedAt = Date.now();
         this._filterChannelsArray();
         if (this._channels.length > 0 && this._focusedSection === 'header' && !forceRefresh) {
           this._focusedSection = 'content';
@@ -11181,6 +11340,12 @@ var APP_com_domain_app_ZappingStream = (function () {
         cardsSection.alpha = 0;
         cardsSection.visible = false;
       }
+      this._updateHeaderAndFooterOnly(canalesEnVivo.length);
+    }
+    _updateHeaderAndFooterOnly() {
+      let liveCountOverride = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : null;
+      const busy = Boolean(this._isLoadingChannels || this._isSilentRefreshing);
+      const liveCount = typeof liveCountOverride === 'number' ? liveCountOverride : this._channels.filter(c => c.Actives && Object.keys(c.Actives).length > 0).length;
       this.tag('Main.Header').config = {
         searchText: this._searchText,
         viewMode: this._viewMode,
@@ -11188,7 +11353,7 @@ var APP_com_domain_app_ZappingStream = (function () {
         selectedCity: this._selectedCity,
         provinces: this._provincesList,
         cities: this._citiesList,
-        isRefreshing: this._isLoadingChannels,
+        isRefreshing: busy,
         callbacks: {
           onViewModeChange: mode => {
             if (mode === 'cards' && this._cameFromChannelJump) {
@@ -11267,9 +11432,9 @@ var APP_com_domain_app_ZappingStream = (function () {
       };
       this.tag('Main.Footer').config = {
         viewMode: this._viewMode,
-        liveCount: canalesEnVivo.length,
+        liveCount,
         totalCount: this._channels.length,
-        isRefreshing: this._isLoadingChannels
+        isRefreshing: busy
       };
     }
 
@@ -11408,6 +11573,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       this._focusedSection = this._previousFocus === 'content' && this._channels.length > 0 ? 'content' : 'header';
       this._updateUI();
       this._refocus();
+      this._checkPendingRefreshOnHome();
     }
     $closeSelectModal() {
       this.tag('Overlays.Select').alpha = 0;
@@ -11415,6 +11581,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       this._focusedSection = this._previousFocus === 'content' && this._channels.length > 0 ? 'content' : 'header';
       this._updateUI();
       this._refocus();
+      this._checkPendingRefreshOnHome();
     }
     _handleUp() {
       if (this._focusedSection === 'content') {
