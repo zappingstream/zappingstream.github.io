@@ -123,7 +123,7 @@ var getAppMetadata = function getAppMetadata() {
 
   _newArrowCheck(this, _this);
 
-  return fetchJson('./metadata.json?v=5b2283d8ea').then(function (metadata) {
+  return fetchJson('./metadata.json?v=ac559ace7c').then(function (metadata) {
     _newArrowCheck(this, _this7);
 
     metadata.safeId = "APP_".concat(metadata.identifier.replace(/[^0-9a-zA-Z_$]/g, '_'));
@@ -142,7 +142,7 @@ var getSettings = function getSettings() {
     _newArrowCheck(this, _this8);
 
     var settings;
-    fetchJson('./settings.json?v=5b2283d8ea').then(function (json) {
+    fetchJson('./settings.json?v=ac559ace7c').then(function (json) {
       _newArrowCheck(this, _this9);
 
       return settings = json;
@@ -228,7 +228,7 @@ var loadLightning = function loadLightning(esEnv) {
 var loadAppBundle = function loadAppBundle(esEnv) {
   _newArrowCheck(this, _this);
 
-  var filename = !esEnv || esEnv === 'es6' ? './appBundle.5b2283d8ea.js?v=5b2283d8ea' : './appBundle.' + esEnv + '.js';
+  var filename = !esEnv || esEnv === 'es6' ? './appBundle.ac559ace7c.js?v=ac559ace7c' : './appBundle.' + esEnv + '.js';
   return loadJS(filename, 'appbundle');
 }.bind(undefined);
 

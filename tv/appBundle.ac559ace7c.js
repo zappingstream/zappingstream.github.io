@@ -3,7 +3,7 @@
  * SDK version: 5.5.7
  * CLI version: 2.14.2
  * 
- * Generated: Wed, 02 Dec 2026 21:01:12 GMT
+ * Generated: Thu, 03 Dec 2026 15:17:37 GMT
  */
 
 var APP_com_domain_app_ZappingStream = (function () {
@@ -7057,6 +7057,224 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
   };
 
+  /**
+   * Gestor singleton de vista previa de video (10 segundos) para Smart TV:
+   * - Espera que el usuario deje quieto el control remoto (~1.4s) para no afectar la fluidez al navegar.
+   * - Calcula dimensiones exactas en píxeles tipo object-fit: cover (16:9 real) para que YouTube
+   *   jamás achique el video ni agregue barras negras laterales sin importar la proporción de la ventana.
+   * - Permanece invisible (opacity: 0) hasta que YouTube reproduce cuadros reales, y a los 10s
+   *   se desvanece y destruye por completo volviendo a mostrar la foto.
+   */
+
+  let delayTimer = null;
+  let stopTimer = null;
+  let fallbackShowTimer = null;
+  let fadeOutTimer = null;
+  let wrapperEl = null;
+  let iframeEl = null;
+  let msgListener = null;
+  let resizeListener = null;
+  let activeSeq = 0;
+  const PREVIEW_DURATION_MS = 10000;
+  const sendIframeCmd = function (func) {
+    let args = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : [];
+    if (iframeEl && iframeEl.contentWindow) {
+      try {
+        iframeEl.contentWindow.postMessage(JSON.stringify({
+          event: 'command',
+          func,
+          args
+        }), '*');
+      } catch (err) {
+        // Ignorar errores de ventana cerrada
+      }
+    }
+  };
+  const applyCoverSizing = (wrapper, iframe, cinematicFade) => {
+    if (!wrapper || !iframe) return;
+    const bounds = wrapper.getBoundingClientRect();
+    const boxW = bounds.width || 640;
+    const boxH = bounds.height || 360;
+
+    // Matemática exacta object-fit: cover para 16:9 (evita barras negras internas de YouTube)
+    let targetW = boxW;
+    let targetH = boxW * 9 / 16;
+    if (targetH < boxH) {
+      targetH = boxH;
+      targetW = boxH * 16 / 9;
+    }
+
+    // Ligero overscan (8%) para recortar título/bordes internos del embed de YouTube
+    const overscan = cinematicFade ? 1.06 : 1.12;
+    const finalW = Math.ceil(targetW * overscan);
+    const finalH = Math.ceil(targetH * overscan);
+    const leftPx = Math.round((boxW - finalW) / 2);
+    const verticalBias = cinematicFade ? 0.42 : 0.5;
+    const topPx = Math.round((boxH - finalH) * verticalBias);
+    iframe.style.width = "".concat(finalW, "px");
+    iframe.style.height = "".concat(finalH, "px");
+    iframe.style.left = "".concat(leftPx, "px");
+    iframe.style.top = "".concat(topPx, "px");
+  };
+  const cleanupDomOnly = () => {
+    if (msgListener) {
+      window.removeEventListener('message', msgListener);
+      msgListener = null;
+    }
+    if (resizeListener) {
+      window.removeEventListener('resize', resizeListener);
+      resizeListener = null;
+    }
+    if (iframeEl) {
+      sendIframeCmd('stopVideo', []);
+      iframeEl.src = 'about:blank';
+      iframeEl = null;
+    }
+    if (wrapperEl) {
+      if (wrapperEl.parentNode) {
+        wrapperEl.parentNode.removeChild(wrapperEl);
+      }
+      wrapperEl = null;
+    }
+  };
+  const stopVideoPreview = () => {
+    activeSeq++;
+    if (delayTimer) {
+      clearTimeout(delayTimer);
+      delayTimer = null;
+    }
+    if (stopTimer) {
+      clearTimeout(stopTimer);
+      stopTimer = null;
+    }
+    if (fallbackShowTimer) {
+      clearTimeout(fallbackShowTimer);
+      fallbackShowTimer = null;
+    }
+    if (fadeOutTimer) {
+      clearTimeout(fadeOutTimer);
+      fadeOutTimer = null;
+    }
+    cleanupDomOnly();
+  };
+  const scheduleVideoPreview = opts => {
+    stopVideoPreview();
+    if (!opts || !opts.videoId || !opts.rect) return;
+    const videoId = opts.videoId,
+      rect = opts.rect,
+      _opts$cinematicFade = opts.cinematicFade,
+      cinematicFade = _opts$cinematicFade === void 0 ? false : _opts$cinematicFade,
+      _opts$delayMs = opts.delayMs,
+      delayMs = _opts$delayMs === void 0 ? 1400 : _opts$delayMs;
+    const seq = activeSeq;
+    delayTimer = setTimeout(() => {
+      delayTimer = null;
+      if (seq !== activeSeq) return;
+      mountPreviewIframe(videoId, rect, cinematicFade, seq);
+    }, delayMs);
+  };
+  const mountPreviewIframe = (videoId, rect, cinematicFade, seq) => {
+    const x = rect.x,
+      y = rect.y,
+      w = rect.w,
+      h = rect.h;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'tv-video-preview-wrap';
+    wrapper.style.position = 'absolute';
+    wrapper.style.left = "".concat(x / 1920 * 100, "%");
+    wrapper.style.top = "".concat(y / 1080 * 100, "%");
+    wrapper.style.width = "".concat(w / 1920 * 100, "%");
+    wrapper.style.height = "".concat(h / 1080 * 100, "%");
+    wrapper.style.zIndex = '2';
+    wrapper.style.overflow = 'hidden';
+    wrapper.style.pointerEvents = 'none';
+    wrapper.style.backgroundColor = '#141414';
+    wrapper.style.opacity = '0';
+    wrapper.style.transition = 'opacity 0.35s ease';
+    const isRemoteHttps = window.location && window.location.protocol === 'https:' && window.location.hostname !== 'localhost';
+    const originParam = isRemoteHttps ? "&origin=".concat(encodeURIComponent(window.location.origin)) : '';
+    const iframe = document.createElement('iframe');
+    iframe.src = "https://www.youtube-nocookie.com/embed/".concat(encodeURIComponent(videoId), "?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&disablekb=1&fs=0&iv_load_policy=3&cc_load_policy=0&enablejsapi=1").concat(originParam);
+    iframe.frameBorder = '0';
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    iframe.allow = 'autoplay; encrypted-media';
+    iframe.tabIndex = -1;
+    iframe.style.position = 'absolute';
+    iframe.style.border = 'none';
+    iframe.style.pointerEvents = 'none';
+    wrapper.appendChild(iframe);
+    if (cinematicFade) {
+      const scrim = document.createElement('div');
+      scrim.style.position = 'absolute';
+      scrim.style.top = '0';
+      scrim.style.left = '0';
+      scrim.style.width = '100%';
+      scrim.style.height = '100%';
+      scrim.style.pointerEvents = 'none';
+      scrim.style.background = ['linear-gradient(to right, #141414 0%, #141414 3%, rgba(20,20,20,0.78) 16%, rgba(20,20,20,0) 40%)', 'linear-gradient(to top, #141414 0%, rgba(20,20,20,0) 28%)', 'linear-gradient(to bottom, rgba(20,20,20,0.8) 0%, rgba(20,20,20,0) 18%)', 'linear-gradient(to left, rgba(20,20,20,0.7) 0%, rgba(20,20,20,0) 12%)'].join(', ');
+      wrapper.appendChild(scrim);
+    }
+    let revealed = false;
+    const revealAndStart10sCountdown = () => {
+      if (revealed || seq !== activeSeq || !wrapperEl) return;
+      revealed = true;
+      if (fallbackShowTimer) {
+        clearTimeout(fallbackShowTimer);
+        fallbackShowTimer = null;
+      }
+      applyCoverSizing(wrapperEl, iframeEl, cinematicFade);
+      sendIframeCmd('setOption', ['captions', 'track', {}]);
+      sendIframeCmd('setOption', ['cc', 'track', {}]);
+      sendIframeCmd('unloadModule', ['captions']);
+      sendIframeCmd('unloadModule', ['cc']);
+      wrapperEl.style.opacity = '1';
+      stopTimer = setTimeout(() => {
+        stopTimer = null;
+        if (seq !== activeSeq || !wrapperEl) return;
+        wrapperEl.style.opacity = '0';
+        fadeOutTimer = setTimeout(() => {
+          fadeOutTimer = null;
+          if (seq === activeSeq) {
+            cleanupDomOnly();
+          }
+        }, 360);
+      }, PREVIEW_DURATION_MS);
+    };
+    msgListener = event => {
+      if (seq !== activeSeq) return;
+      try {
+        const data = JSON.parse(event.data);
+        if (data.event === 'infoDelivery' && data.info && data.info.playerState === 1) {
+          revealAndStart10sCountdown();
+        }
+      } catch (err) {
+        // Ignorar mensajes ajenos
+      }
+    };
+    window.addEventListener('message', msgListener);
+    resizeListener = () => {
+      applyCoverSizing(wrapperEl, iframeEl, cinematicFade);
+    };
+    window.addEventListener('resize', resizeListener);
+    iframe.onload = () => {
+      if (seq !== activeSeq || !iframeEl || !iframeEl.contentWindow) return;
+      try {
+        iframeEl.contentWindow.postMessage(JSON.stringify({
+          event: 'listening'
+        }), '*');
+      } catch (err) {
+        // Ignorar
+      }
+      fallbackShowTimer = setTimeout(() => {
+        revealAndStart10sCountdown();
+      }, 1500);
+    };
+    wrapperEl = wrapper;
+    iframeEl = iframe;
+    document.body.appendChild(wrapper);
+    applyCoverSizing(wrapper, iframe, cinematicFade);
+  };
+
   const API_URL = 'https://zappingstream-api.vercel.app/provinces';
   const getProvinces = async () => {
     try {
@@ -7624,7 +7842,7 @@ var APP_com_domain_app_ZappingStream = (function () {
               fontFace: TYPOGRAPHY.FONT_FAMILY,
               textColor: COLORS.TEXT_GRAY,
               maxLines: 1,
-              wordWrapWidth: 740,
+              wordWrapWidth: 610,
               textOverflow: 'ellipsis'
             }
           },
@@ -7645,7 +7863,7 @@ var APP_com_domain_app_ZappingStream = (function () {
               fontFace: TYPOGRAPHY.FONT_FAMILY,
               textColor: COLORS.TEXT_WHITE,
               maxLines: 1,
-              wordWrapWidth: 860,
+              wordWrapWidth: 710,
               textOverflow: 'ellipsis'
             }
           },
@@ -7659,7 +7877,7 @@ var APP_com_domain_app_ZappingStream = (function () {
               fontFace: TYPOGRAPHY.FONT_FAMILY,
               textColor: COLORS.TEXT_LIGHT,
               maxLines: 2,
-              wordWrapWidth: 880,
+              wordWrapWidth: 760,
               lineHeight: 34,
               textOverflow: 'ellipsis'
             }
@@ -7673,7 +7891,7 @@ var APP_com_domain_app_ZappingStream = (function () {
               fontFace: TYPOGRAPHY.FONT_FAMILY,
               textColor: COLORS.TEXT_GRAY,
               maxLines: 2,
-              wordWrapWidth: 860,
+              wordWrapWidth: 760,
               lineHeight: 28,
               textOverflow: 'ellipsis'
             }
@@ -7722,20 +7940,41 @@ var APP_com_domain_app_ZappingStream = (function () {
         clearTimeout(this._backdropTimer);
         this._backdropTimer = null;
       }
+      stopVideoPreview();
     }
     set featured(data) {
       if (!data || !data.channel) {
         this.alpha = 0;
+        stopVideoPreview();
         return;
       }
       this.alpha = 1;
       const channel = data.channel,
         _data$provinceName = data.provinceName,
-        provinceName = _data$provinceName === void 0 ? '' : _data$provinceName;
+        provinceName = _data$provinceName === void 0 ? '' : _data$provinceName,
+        _data$allowVideoPrevi = data.allowVideoPreview,
+        allowVideoPreview = _data$allowVideoPrevi === void 0 ? true : _data$allowVideoPrevi;
       const actives = channel.ActiveList || Object.values(channel.Actives || {});
       const mainActive = actives.length > 0 ? actives[0] : null;
       const isLive = Boolean(mainActive);
       const isPremiere = Boolean(mainActive && mainActive.IsPremiere);
+
+      // Programar vista previa de video en vivo por 10 segundos cubriendo exactamente el ArtworkWrap completo (x: 840, w: 1080)
+      if (allowVideoPreview && isLive && mainActive.VideoId) {
+        scheduleVideoPreview({
+          videoId: mainActive.VideoId,
+          rect: {
+            x: 840,
+            y: 96,
+            w: 1080,
+            h: 350
+          },
+          cinematicFade: true,
+          delayMs: 1500
+        });
+      } else {
+        stopVideoPreview();
+      }
       let badgeText = 'ON DEMAND';
       let badgeColor = COLORS.BG_ELEVATED;
       let badgeW = 144;
@@ -8890,7 +9129,7 @@ var APP_com_domain_app_ZappingStream = (function () {
   const EVENT_STEP = 356; // 336 + 20 gap
   const ROW_STRIDE = 276; // 254 + 22 gap
   const SIDEBAR_W = 224;
-  const BORDER$1 = 4;
+  const BORDER$2 = 4;
 
   // ==========================================
   // 1. Píldora de Día (DayButton)
@@ -9064,25 +9303,25 @@ var APP_com_domain_app_ZappingStream = (function () {
         FocusRing: {
           alpha: 0,
           Top: {
-            x: -BORDER$1,
-            y: -BORDER$1,
-            w: EVENT_W + BORDER$1 * 2,
-            h: BORDER$1,
+            x: -BORDER$2,
+            y: -BORDER$2,
+            w: EVENT_W + BORDER$2 * 2,
+            h: BORDER$2,
             rect: true,
             color: COLORS.FOCUS_WHITE
           },
           Bottom: {
-            x: -BORDER$1,
+            x: -BORDER$2,
             y: EVENT_H,
-            w: EVENT_W + BORDER$1 * 2,
-            h: BORDER$1,
+            w: EVENT_W + BORDER$2 * 2,
+            h: BORDER$2,
             rect: true,
             color: COLORS.FOCUS_WHITE
           },
           Left: {
-            x: -BORDER$1,
+            x: -BORDER$2,
             y: 0,
-            w: BORDER$1,
+            w: BORDER$2,
             h: EVENT_H,
             rect: true,
             color: COLORS.FOCUS_WHITE
@@ -9090,7 +9329,7 @@ var APP_com_domain_app_ZappingStream = (function () {
           Right: {
             x: EVENT_W,
             y: 0,
-            w: BORDER$1,
+            w: BORDER$2,
             h: EVENT_H,
             rect: true,
             color: COLORS.FOCUS_WHITE
@@ -9256,25 +9495,25 @@ var APP_com_domain_app_ZappingStream = (function () {
           SidebarFocusRing: {
             alpha: 0,
             Top: {
-              x: -BORDER$1,
-              y: -BORDER$1,
-              w: SIDEBAR_W + BORDER$1 * 2,
-              h: BORDER$1,
+              x: -BORDER$2,
+              y: -BORDER$2,
+              w: SIDEBAR_W + BORDER$2 * 2,
+              h: BORDER$2,
               rect: true,
               color: COLORS.FOCUS_WHITE
             },
             Bottom: {
-              x: -BORDER$1,
+              x: -BORDER$2,
               y: EVENT_H,
-              w: SIDEBAR_W + BORDER$1 * 2,
-              h: BORDER$1,
+              w: SIDEBAR_W + BORDER$2 * 2,
+              h: BORDER$2,
               rect: true,
               color: COLORS.FOCUS_WHITE
             },
             Left: {
-              x: -BORDER$1,
+              x: -BORDER$2,
               y: 0,
-              w: BORDER$1,
+              w: BORDER$2,
               h: EVENT_H,
               rect: true,
               color: COLORS.FOCUS_WHITE
@@ -9282,7 +9521,7 @@ var APP_com_domain_app_ZappingStream = (function () {
             Right: {
               x: SIDEBAR_W,
               y: 0,
-              w: BORDER$1,
+              w: BORDER$2,
               h: EVENT_H,
               rect: true,
               color: COLORS.FOCUS_WHITE
@@ -9841,7 +10080,7 @@ var APP_com_domain_app_ZappingStream = (function () {
 
   const W = COMPONENT_SIZE.CARD_WIDTH;
   const H = COMPONENT_SIZE.CARD_HEIGHT;
-  const BORDER = 4;
+  const BORDER$1 = 4;
   class ChannelCard extends Lightning$1.Component {
     static _template() {
       return {
@@ -9928,25 +10167,25 @@ var APP_com_domain_app_ZappingStream = (function () {
         FocusRing: {
           alpha: 0,
           Top: {
-            x: -BORDER,
-            y: -BORDER,
-            w: W + BORDER * 2,
-            h: BORDER,
+            x: -BORDER$1,
+            y: -BORDER$1,
+            w: W + BORDER$1 * 2,
+            h: BORDER$1,
             rect: true,
             color: COLORS.FOCUS_WHITE
           },
           Bottom: {
-            x: -BORDER,
+            x: -BORDER$1,
             y: H,
-            w: W + BORDER * 2,
-            h: BORDER,
+            w: W + BORDER$1 * 2,
+            h: BORDER$1,
             rect: true,
             color: COLORS.FOCUS_WHITE
           },
           Left: {
-            x: -BORDER,
+            x: -BORDER$1,
             y: 0,
-            w: BORDER,
+            w: BORDER$1,
             h: H,
             rect: true,
             color: COLORS.FOCUS_WHITE
@@ -9954,7 +10193,7 @@ var APP_com_domain_app_ZappingStream = (function () {
           Right: {
             x: W,
             y: 0,
-            w: BORDER,
+            w: BORDER$1,
             h: H,
             rect: true,
             color: COLORS.FOCUS_WHITE
@@ -10105,7 +10344,7 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
   }
 
-  const CARD_STEP = COMPONENT_SIZE.CARD_WIDTH + SPACING.GAP_LARGE; // 340 + 24 = 364px
+  const CARD_STEP$1 = COMPONENT_SIZE.CARD_WIDTH + SPACING.GAP_LARGE; // 340 + 24 = 364px
 
   class ChannelCategoryRow extends Lightning$1.Component {
     static _template() {
@@ -10184,7 +10423,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       }
       this._channelData = channels.map((channel, i) => ({
         channel,
-        x: i * CARD_STEP,
+        x: i * CARD_STEP$1,
         index: i
       }));
       if (currentFocusedName) {
@@ -10233,11 +10472,11 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
     _updateScroll() {
       if (!this._channelData || this._channelData.length === 0) return;
-      const totalContentWidth = this._channelData.length * CARD_STEP - SPACING.GAP_LARGE + SPACING.SAFE_X * 2;
+      const totalContentWidth = this._channelData.length * CARD_STEP$1 - SPACING.GAP_LARGE + SPACING.SAFE_X * 2;
       const visibleTrackWidth = 1920 - SPACING.SAFE_X;
-      let targetX = SPACING.SAFE_X - this._index * CARD_STEP;
+      let targetX = SPACING.SAFE_X - this._index * CARD_STEP$1;
       if (totalContentWidth > 1920) {
-        const minX = visibleTrackWidth - (this._channelData.length * CARD_STEP - SPACING.GAP_LARGE);
+        const minX = visibleTrackWidth - (this._channelData.length * CARD_STEP$1 - SPACING.GAP_LARGE);
         targetX = Math.max(minX, Math.min(SPACING.SAFE_X, targetX));
       } else {
         targetX = SPACING.SAFE_X;
@@ -10249,8 +10488,8 @@ var APP_com_domain_app_ZappingStream = (function () {
       // Ventana de virtualización basada en la posición real targetX del Slider
       const leftVisibleCoord = Math.max(0, SPACING.SAFE_X - targetX);
       const rightVisibleCoord = leftVisibleCoord + (1920 - SPACING.SAFE_X);
-      const startIdx = Math.max(0, Math.floor(leftVisibleCoord / CARD_STEP) - 1);
-      const endIdx = Math.min(this._channelData.length - 1, Math.ceil(rightVisibleCoord / CARD_STEP) + 1);
+      const startIdx = Math.max(0, Math.floor(leftVisibleCoord / CARD_STEP$1) - 1);
+      const endIdx = Math.min(this._channelData.length - 1, Math.ceil(rightVisibleCoord / CARD_STEP$1) + 1);
       this._cardsPool.forEach(card => {
         if (card._currentDataIdx !== -1 && (card._currentDataIdx < startIdx || card._currentDataIdx > endIdx)) {
           card.alpha = 0;
@@ -10569,7 +10808,7 @@ var APP_com_domain_app_ZappingStream = (function () {
   }
 
   const ITEM_H = 58;
-  const POOL_SIZE = 12;
+  const POOL_SIZE$1 = 12;
   const VISIBLE_COUNT = 10;
   class SelectItem extends Lightning$1.Component {
     static _template() {
@@ -10736,7 +10975,7 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
     _init() {
       const nodes = [];
-      for (let i = 0; i < POOL_SIZE; i++) {
+      for (let i = 0; i < POOL_SIZE$1; i++) {
         nodes.push({
           type: SelectItem,
           alpha: 0,
@@ -10812,7 +11051,7 @@ var APP_com_domain_app_ZappingStream = (function () {
         }
       });
       for (let i = startIdx; i <= endIdx; i++) {
-        const poolIdx = i % POOL_SIZE;
+        const poolIdx = i % POOL_SIZE$1;
         const node = this._pool[poolIdx];
         if (node._currentDataIdx !== i) {
           node.patch({
@@ -10826,11 +11065,456 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
     _getFocused() {
       if (!this._optionsData || this._optionsData.length === 0) return this;
-      const poolIdx = this._index % POOL_SIZE;
+      const poolIdx = this._index % POOL_SIZE$1;
       return this._pool[poolIdx] || this;
     }
     $onOptionSelected(value) {
       if (this._onSelect) this._onSelect(value);
+    }
+  }
+
+  const CARD_W = 372;
+  const CARD_H = 292;
+  const THUMB_H = 209;
+  const CARD_STEP = 396; // 372 + 24 gap
+  const BORDER = 4;
+  const POOL_SIZE = 8;
+  class StreamOptionCard extends Lightning$1.Component {
+    static _template() {
+      return {
+        w: CARD_W,
+        h: CARD_H,
+        CardBody: {
+          w: CARD_W,
+          h: CARD_H,
+          rect: true,
+          color: COLORS.BG_DARK,
+          clipping: true,
+          Thumb: {
+            x: 0,
+            y: 0,
+            w: CARD_W,
+            h: THUMB_H,
+            type: VideoCard
+          },
+          TimeBadge: {
+            x: 10,
+            y: 10,
+            h: 26,
+            w: 88,
+            rect: true,
+            color: COLORS.NETFLIX_RED,
+            zIndex: 2,
+            Label: {
+              x: 10,
+              mountY: 0.5,
+              y: 14,
+              text: {
+                text: '',
+                fontSize: 15,
+                fontStyle: 'bold',
+                fontFace: TYPOGRAPHY.FONT_FAMILY,
+                textColor: COLORS.TEXT_WHITE
+              }
+            }
+          },
+          MetaArea: {
+            x: 0,
+            y: THUMB_H,
+            w: CARD_W,
+            h: CARD_H - THUMB_H,
+            rect: true,
+            color: COLORS.BG_CARD,
+            Title: {
+              x: 14,
+              y: 12,
+              w: CARD_W - 28,
+              text: {
+                text: '',
+                fontSize: 19,
+                fontStyle: 'bold',
+                fontFace: TYPOGRAPHY.FONT_FAMILY,
+                textColor: COLORS.TEXT_LIGHT,
+                maxLines: 2,
+                wordWrapWidth: CARD_W - 28,
+                lineHeight: 25,
+                textOverflow: 'ellipsis'
+              }
+            }
+          }
+        },
+        FocusRing: {
+          alpha: 0,
+          Top: {
+            x: -BORDER,
+            y: -BORDER,
+            w: CARD_W + BORDER * 2,
+            h: BORDER,
+            rect: true,
+            color: COLORS.FOCUS_WHITE
+          },
+          Bottom: {
+            x: -BORDER,
+            y: CARD_H,
+            w: CARD_W + BORDER * 2,
+            h: BORDER,
+            rect: true,
+            color: COLORS.FOCUS_WHITE
+          },
+          Left: {
+            x: -BORDER,
+            y: 0,
+            w: BORDER,
+            h: CARD_H,
+            rect: true,
+            color: COLORS.FOCUS_WHITE
+          },
+          Right: {
+            x: CARD_W,
+            y: 0,
+            w: BORDER,
+            h: CARD_H,
+            rect: true,
+            color: COLORS.FOCUS_WHITE
+          }
+        }
+      };
+    }
+    set item(data) {
+      this._item = data;
+      if (!data || !data.video) return;
+      const video = data.video,
+        channel = data.channel;
+      const isPremiere = Boolean(video.IsPremiere);
+      const startStr = video.ActualStartTime || video.ScheduledStartTime || video.AddedAt || '';
+      const formattedTime = formatTimeOnly(startStr);
+      const timeText = formattedTime !== '--:--' ? "".concat(isPremiere ? '★' : '●', " ").concat(formattedTime) : isPremiere ? '★ ESTRENO' : '● EN VIVO';
+      const badgeW = Math.max(76, Math.round(timeText.length * 9.5) + 22);
+      this.tag('CardBody.TimeBadge').patch({
+        w: badgeW,
+        color: isPremiere ? COLORS.PREMIERE_BADGE : COLORS.NETFLIX_RED,
+        Label: {
+          text: {
+            text: timeText
+          }
+        }
+      });
+      const hasStreamThumb = Boolean(video.ThumbnailUrl);
+      const rawThumb = video.ThumbnailUrl || channel && channel.ChannelImgUrl || '';
+      this.tag('CardBody.Thumb').item = {
+        imageUrl: rawThumb,
+        isLogoMode: !hasStreamThumb,
+        cacheKey: channel && channel.LastActivityAt || 'live',
+        altText: video.Title || channel && channel.ChannelName || '',
+        fallbackText: channel && channel.ChannelName || 'TV',
+        isLive: true,
+        isPremiere
+      };
+      this.tag('CardBody.MetaArea.Title').text.text = video.Title || channel && channel.ChannelName || 'Transmisión en vivo';
+    }
+    _focus() {
+      this.patch({
+        zIndex: 10,
+        FocusRing: {
+          alpha: 1
+        },
+        CardBody: {
+          MetaArea: {
+            color: COLORS.BG_ELEVATED,
+            Title: {
+              text: {
+                textColor: COLORS.TEXT_WHITE
+              }
+            }
+          }
+        }
+      });
+    }
+    _unfocus() {
+      this.patch({
+        zIndex: 1,
+        FocusRing: {
+          alpha: 0
+        },
+        CardBody: {
+          MetaArea: {
+            color: COLORS.BG_CARD,
+            Title: {
+              text: {
+                textColor: COLORS.TEXT_LIGHT
+              }
+            }
+          }
+        }
+      });
+    }
+    _handleEnter() {
+      if (this._item && this._item.video) {
+        this.fireAncestors('$onStreamPicked', this._item.video);
+      }
+      return true;
+    }
+  }
+  class StreamPickerModal extends Lightning$1.Component {
+    static _template() {
+      return {
+        w: 1920,
+        h: 1080,
+        Backdrop: {
+          w: 1920,
+          h: 1080,
+          rect: true,
+          color: 0xe008080c
+        },
+        Container: {
+          mount: 0.5,
+          x: 960,
+          y: 540,
+          w: 1680,
+          h: 520,
+          rect: true,
+          color: COLORS.BG_DARK,
+          TopAccent: {
+            x: 0,
+            y: 0,
+            w: 1680,
+            h: 5,
+            rect: true,
+            color: COLORS.NETFLIX_RED
+          },
+          Header: {
+            x: 48,
+            y: 28,
+            Logo: {
+              x: 0,
+              y: 4,
+              w: 52,
+              h: 52,
+              alpha: 0
+            },
+            Eyebrow: {
+              x: 68,
+              y: 0,
+              text: {
+                text: 'EMISIONES EN SIMULTÁNEO',
+                fontSize: 15,
+                fontStyle: 'bold',
+                fontFace: TYPOGRAPHY.FONT_FAMILY,
+                textColor: COLORS.NETFLIX_RED
+              }
+            },
+            Title: {
+              x: 68,
+              y: 22,
+              text: {
+                text: '',
+                fontSize: 32,
+                fontStyle: 'bold',
+                fontFace: TYPOGRAPHY.FONT_FAMILY,
+                textColor: COLORS.TEXT_WHITE,
+                maxLines: 1,
+                wordWrapWidth: 1320,
+                textOverflow: 'ellipsis'
+              }
+            },
+            Counter: {
+              mountX: 1,
+              x: 1584,
+              y: 24,
+              text: {
+                text: '',
+                fontSize: 20,
+                fontStyle: 'bold',
+                fontFace: TYPOGRAPHY.FONT_FAMILY,
+                textColor: COLORS.TEXT_GRAY
+              }
+            }
+          },
+          TrackBounds: {
+            x: 40,
+            y: 112,
+            w: 1600,
+            h: 328,
+            clipping: true,
+            Slider: {
+              x: 8,
+              y: 10,
+              Items: {}
+            }
+          },
+          FooterHint: {
+            mountX: 0.5,
+            x: 840,
+            y: 472,
+            text: {
+              text: '◀ ▶  Elegir transmisión     •     OK  Reproducir     •     ↩ ATRÁS  Volver',
+              fontSize: 18,
+              fontFace: TYPOGRAPHY.FONT_FAMILY,
+              textColor: COLORS.TEXT_MUTED
+            }
+          }
+        }
+      };
+    }
+    _construct() {
+      this._index = 0;
+      this._videos = [];
+      this._channel = null;
+      this._onSelect = null;
+      this._pool = null;
+    }
+    _init() {
+      const items = [];
+      for (let i = 0; i < POOL_SIZE; i++) {
+        items.push({
+          type: StreamOptionCard,
+          alpha: 0,
+          x: -9999
+        });
+      }
+      this.tag('Container.TrackBounds.Slider.Items').children = items;
+      this._pool = this.tag('Container.TrackBounds.Slider.Items').children;
+      this.tag('Container.Header.Logo').on('txLoaded', () => {
+        this.tag('Container.Header.Logo').alpha = 1;
+      });
+      this.tag('Container.Header.Logo').on('txError', () => {
+        this.tag('Container.Header.Logo').alpha = 0;
+      });
+    }
+    set config(data) {
+      if (!data) return;
+      this._channel = data.channel || null;
+      this._videos = data.activeVideos || [];
+      this._onSelect = data.onSelect || null;
+      this._index = 0;
+      const chName = this._channel && this._channel.ChannelName || 'Canal';
+      this.tag('Container.Header.Title').text.text = "".concat(chName, "  \u2014  Eleg\xED qu\xE9 transmisi\xF3n ver");
+      const logoSrc = this._channel && this._channel.ChannelImgUrl ? getOptimizedImageUrl(this._channel.ChannelImgUrl, 80, '', 65) : '';
+      if (logoSrc) {
+        this.tag('Container.Header.Logo').alpha = 0.001;
+        this.tag('Container.Header.Logo').src = logoSrc;
+        this.tag('Container.Header.Eyebrow').x = 68;
+        this.tag('Container.Header.Title').x = 68;
+      } else {
+        this.tag('Container.Header.Logo').alpha = 0;
+        this.tag('Container.Header.Eyebrow').x = 0;
+        this.tag('Container.Header.Title').x = 0;
+      }
+      this._pool.forEach(card => {
+        card._currentDataIdx = -1;
+        card.alpha = 0;
+        card.x = -9999;
+      });
+      this._updateRow();
+    }
+    _handleLeft() {
+      if (this._index > 0) {
+        this._index--;
+        this._updateRow();
+        this._refocus();
+      }
+      return true;
+    }
+    _handleRight() {
+      if (this._index < this._videos.length - 1) {
+        this._index++;
+        this._updateRow();
+        this._refocus();
+      }
+      return true;
+    }
+    _handleUp() {
+      return true;
+    }
+    _handleDown() {
+      return true;
+    }
+    _inactive() {
+      stopVideoPreview();
+    }
+    _handleBack() {
+      stopVideoPreview();
+      this.fireAncestors('$closeStreamPickerModal');
+      return true;
+    }
+    _scheduleFocusedCardPreview(targetX) {
+      const currentVideo = this._videos && this._videos[this._index];
+      if (!currentVideo || !currentVideo.VideoId) {
+        stopVideoPreview();
+        return;
+      }
+
+      // Coordenadas exactas en pantalla (1920x1080) donde está la miniatura 16:9 de la tarjeta enfocada:
+      // Container top-left = (960 - 840, 540 - 260) = (120, 280)
+      // TrackBounds = +(40, 112) => (160, 392); Slider = +(targetX, 10) => (160 + targetX, 402)
+      const screenX = 160 + targetX + this._index * CARD_STEP;
+      const screenY = 402;
+      scheduleVideoPreview({
+        videoId: currentVideo.VideoId,
+        rect: {
+          x: screenX,
+          y: screenY,
+          w: CARD_W,
+          h: THUMB_H
+        },
+        cinematicFade: false,
+        delayMs: 1300
+      });
+    }
+    _updateRow() {
+      const total = this._videos.length;
+      this.tag('Container.Header.Counter').text.text = total > 0 ? "".concat(this._index + 1, " / ").concat(total) : '';
+      if (total === 0) return;
+      const viewportW = 1600;
+      const totalRowW = total * CARD_STEP - 24;
+      let targetX = 8;
+      if (totalRowW <= viewportW - 16) {
+        // Si entran todas las tarjetas en pantalla (2, 3 o 4 vivos), centramos la fila horizontalmente
+        targetX = Math.round((viewportW - totalRowW) / 2);
+      } else {
+        const rawX = -(this._index * CARD_STEP) + 8;
+        const minX = viewportW - totalRowW - 8;
+        targetX = Math.max(minX, Math.min(8, rawX));
+      }
+      this.tag('Container.TrackBounds.Slider').x = targetX;
+      const leftVisibleCoord = Math.max(0, -targetX);
+      const rightVisibleCoord = leftVisibleCoord + viewportW;
+      const startIdx = Math.max(0, Math.floor(leftVisibleCoord / CARD_STEP) - 1);
+      const endIdx = Math.min(total - 1, Math.ceil(rightVisibleCoord / CARD_STEP) + 1);
+      this._pool.forEach(card => {
+        if (card._currentDataIdx !== -1 && (card._currentDataIdx < startIdx || card._currentDataIdx > endIdx)) {
+          card.alpha = 0;
+          card._currentDataIdx = -1;
+          card.x = -9999;
+        }
+      });
+      for (let i = startIdx; i <= endIdx; i++) {
+        const poolIdx = i % POOL_SIZE;
+        const card = this._pool[poolIdx];
+        if (card._currentDataIdx !== i) {
+          card.patch({
+            x: i * CARD_STEP,
+            alpha: 1,
+            item: {
+              video: this._videos[i],
+              channel: this._channel
+            }
+          });
+          card._currentDataIdx = i;
+        }
+      }
+      this._scheduleFocusedCardPreview(targetX);
+    }
+    _getFocused() {
+      if (!this._videos || this._videos.length === 0) return this;
+      const poolIdx = this._index % POOL_SIZE;
+      return this._pool[poolIdx] || this;
+    }
+    $onStreamPicked(video) {
+      stopVideoPreview();
+      if (this._onSelect && video) {
+        this._onSelect(video);
+      }
     }
   }
 
@@ -10976,6 +11660,12 @@ var APP_com_domain_app_ZappingStream = (function () {
             alpha: 0,
             visible: false,
             zIndex: 36
+          },
+          StreamPicker: {
+            type: StreamPickerModal,
+            alpha: 0,
+            visible: false,
+            zIndex: 37
           }
         }
       };
@@ -11221,13 +11911,16 @@ var APP_com_domain_app_ZappingStream = (function () {
     $onChannelFocused(channel) {
       if (!channel) return;
       const provinceName = channel.ChannelCity ? this._cityProvinceMap[channel.ChannelCity] || '' : '';
+      const allowVideoPreview = this._viewMode === 'cards' && this._focusedSection === 'content' && !this._isLoadingChannels;
       this.tag('Main.Content.CardsSection.Hero').featured = {
         channel,
-        provinceName
+        provinceName,
+        allowVideoPreview
       };
     }
     _openInfoModal() {
       let channelOrNull = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : null;
+      stopVideoPreview();
       this._previousFocus = this._focusedSection;
       this._focusedSection = 'modal';
       let channelObj = null;
@@ -11356,6 +12049,7 @@ var APP_com_domain_app_ZappingStream = (function () {
         isRefreshing: busy,
         callbacks: {
           onViewModeChange: mode => {
+            stopVideoPreview();
             if (mode === 'cards' && this._cameFromChannelJump) {
               this._cameFromChannelJump = false;
               this._searchText = this._savedSearchBeforeJump || '';
@@ -11369,6 +12063,7 @@ var APP_com_domain_app_ZappingStream = (function () {
             this._refocus();
           },
           onSearchClick: () => {
+            stopVideoPreview();
             this._previousFocus = this._focusedSection;
             this._focusedSection = 'search';
             this.tag('Overlays.Search').visible = true;
@@ -11380,6 +12075,7 @@ var APP_com_domain_app_ZappingStream = (function () {
             this._refocus();
           },
           onProvinceClick: () => {
+            stopVideoPreview();
             this._previousFocus = this._focusedSection;
             this._focusedSection = 'select';
             this.tag('Overlays.Select').visible = true;
@@ -11404,6 +12100,7 @@ var APP_com_domain_app_ZappingStream = (function () {
           },
           onCityClick: () => {
             if (!this._citiesList || this._citiesList.length === 0) return;
+            stopVideoPreview();
             this._previousFocus = this._focusedSection;
             this._focusedSection = 'select';
             this.tag('Overlays.Select').visible = true;
@@ -11444,6 +12141,7 @@ var APP_com_domain_app_ZappingStream = (function () {
      */
     _openChannelTransmissions(channel) {
       if (!channel || !channel.ChannelName) return;
+      stopVideoPreview();
       if (!this._cameFromChannelJump) {
         this._savedSearchBeforeJump = this._searchText;
         this._savedRowBeforeJump = this._contentRowIndex;
@@ -11521,6 +12219,7 @@ var APP_com_domain_app_ZappingStream = (function () {
     _openPlayer(url) {
       let videoMeta = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : null;
       if (!url) return;
+      stopVideoPreview();
       const match = url.match(/v=([^&]+)/);
       if (match && match[1]) {
         const videoId = match[1];
@@ -11543,29 +12242,34 @@ var APP_com_domain_app_ZappingStream = (function () {
       this._refocus();
     }
     $onSelectStream(data) {
+      stopVideoPreview();
       const channel = data.channel,
         activeVideos = data.activeVideos;
       this._previousFocus = this._focusedSection;
-      this._focusedSection = 'select';
-      this.tag('Overlays.Select').visible = true;
-      this.tag('Overlays.Select').alpha = 1;
-      this.tag('Overlays.Select').config = {
-        title: "".concat(channel.ChannelName, " \u2014 En vivo"),
-        options: activeVideos.map(v => ({
-          label: (v.IsPremiere ? '★ ' : '● ') + (v.Title || channel.ChannelName),
-          value: v.VideoId
-        })),
-        onSelect: videoId => {
-          const chosen = activeVideos.find(v => v.VideoId === videoId) || null;
-          this.tag('Overlays.Select').alpha = 0;
-          this.tag('Overlays.Select').visible = false;
-          this._openPlayer("https://www.youtube.com/watch?v=".concat(videoId), chosen ? {
+      this._focusedSection = 'streamPicker';
+      this.tag('Overlays.StreamPicker').visible = true;
+      this.tag('Overlays.StreamPicker').alpha = 1;
+      this.tag('Overlays.StreamPicker').config = {
+        channel,
+        activeVideos,
+        onSelect: chosen => {
+          this.tag('Overlays.StreamPicker').alpha = 0;
+          this.tag('Overlays.StreamPicker').visible = false;
+          this._openPlayer("https://www.youtube.com/watch?v=".concat(chosen.VideoId), {
             ...chosen,
             Live: chosen.Live !== false
-          } : null);
+          });
         }
       };
       this._refocus();
+    }
+    $closeStreamPickerModal() {
+      this.tag('Overlays.StreamPicker').alpha = 0;
+      this.tag('Overlays.StreamPicker').visible = false;
+      this._focusedSection = this._previousFocus === 'content' && this._channels.length > 0 ? 'content' : 'header';
+      this._updateUI();
+      this._refocus();
+      this._checkPendingRefreshOnHome();
     }
     $closeSearchModal() {
       this.tag('Overlays.Search').alpha = 0;
@@ -11588,10 +12292,11 @@ var APP_com_domain_app_ZappingStream = (function () {
         const liveRow = this.tag('Main.Content.CardsSection.RailsViewport.RailsSlider.CardsLive');
         if (this._viewMode === 'cards' && this._contentRowIndex === 1 && liveRow.visible) {
           this._contentRowIndex = 0;
-          this._syncRailsScroll(false);
+          this._syncRailsScroll();
           this._refocus();
           return true;
         }
+        stopVideoPreview();
         this._focusedSection = 'header';
         this._refocus();
         return true;
@@ -11610,7 +12315,7 @@ var APP_com_domain_app_ZappingStream = (function () {
         const demandRow = this.tag('Main.Content.CardsSection.RailsViewport.RailsSlider.CardsDemand');
         if (this._contentRowIndex === 0 && demandRow.visible) {
           this._contentRowIndex = 1;
-          this._syncRailsScroll(false);
+          this._syncRailsScroll();
           this._refocus();
           return true;
         }
@@ -11621,6 +12326,7 @@ var APP_com_domain_app_ZappingStream = (function () {
     _getFocused() {
       if (this._focusedSection === 'search') return this.tag('Overlays.Search');
       if (this._focusedSection === 'select') return this.tag('Overlays.Select');
+      if (this._focusedSection === 'streamPicker') return this.tag('Overlays.StreamPicker');
       if (this._focusedSection === 'modal') return this.tag('Overlays.Info');
       if (this._focusedSection === 'player') return this.tag('Overlays.Player');
       if (this._focusedSection === 'header') return this.tag('Main.Header');
@@ -11660,6 +12366,7 @@ var APP_com_domain_app_ZappingStream = (function () {
         return true;
       }
       if (this._focusedSection === 'content') {
+        stopVideoPreview();
         this._focusedSection = 'header';
         this._refocus();
         return true;
