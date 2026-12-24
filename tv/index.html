@@ -21,11 +21,38 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
         <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
         <meta http-equiv="Pragma" content="no-cache" />
         <meta http-equiv="Expires" content="0" />
+        <style>html,body{background:#141414;margin:0;padding:0;overflow:hidden;}</style>
+        <script>
+(function(){
+  var errs = [];
+  function showErr(msg) {
+    errs.push(msg);
+    if (window.__ZAPPING_BOOTED__) return;
+    var el = document.getElementById('zapping-boot-diag');
+    if (!el && document.body) {
+      el = document.createElement('div');
+      el.id = 'zapping-boot-diag';
+      el.style.cssText = 'position:fixed;left:40px;right:40px;bottom:40px;z-index:9999;background:#22080a;border:2px solid #e50914;color:#fff;padding:18px 24px;font:16px sans-serif;white-space:pre-wrap;';
+      document.body.appendChild(el);
+    }
+    if (el) el.textContent = 'Diagnóstico TV: ' + errs.join(' | ');
+  }
+  window.addEventListener('error', function(e) {
+    if (e && (e.message || (e.target && e.target.src))) {
+      showErr(e.message ? (e.message + ' (' + (e.filename || '') + ':' + (e.lineno || '') + ')') : ('Fallo carga: ' + e.target.src));
+    }
+  }, true);
+  window.addEventListener('unhandledrejection', function(e) {
+    showErr('Promise: ' + (e && e.reason ? (e.reason.message || e.reason) : 'error'));
+  });
+})();
+</script>
     </head>
     <body>
-      <script src="./startApp.ac559ace7c.js?v=ac559ace7c"></script>
+      <script src="./startApp.511efdfc5e.js?v=511efdfc5e"></script>
     </body>
 </html>

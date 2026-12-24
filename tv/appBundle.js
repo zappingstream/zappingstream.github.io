@@ -3,7 +3,7 @@
  * SDK version: 5.5.7
  * CLI version: 2.14.2
  * 
- * Generated: Thu, 03 Dec 2026 15:17:37 GMT
+ * Generated: Thu, 24 Dec 2026 15:28:28 GMT
  */
 
 var APP_com_domain_app_ZappingStream = (function () {
@@ -6671,6 +6671,637 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
   }
 
+  /*! Capacitor: https://capacitorjs.com/ - MIT License */
+  const createCapacitorPlatforms = win => {
+    const defaultPlatformMap = new Map();
+    defaultPlatformMap.set('web', {
+      name: 'web'
+    });
+    const capPlatforms = win.CapacitorPlatforms || {
+      currentPlatform: {
+        name: 'web'
+      },
+      platforms: defaultPlatformMap
+    };
+    const addPlatform = (name, platform) => {
+      capPlatforms.platforms.set(name, platform);
+    };
+    const setPlatform = name => {
+      if (capPlatforms.platforms.has(name)) {
+        capPlatforms.currentPlatform = capPlatforms.platforms.get(name);
+      }
+    };
+    capPlatforms.addPlatform = addPlatform;
+    capPlatforms.setPlatform = setPlatform;
+    return capPlatforms;
+  };
+  const initPlatforms = win => win.CapacitorPlatforms = createCapacitorPlatforms(win);
+  /**
+   * @deprecated Set `CapacitorCustomPlatform` on the window object prior to runtime executing in the web app instead
+   */
+  const CapacitorPlatforms = /*#__PURE__*/initPlatforms(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : typeof window !== 'undefined' ? window : typeof global !== 'undefined' ? global : {});
+  /**
+   * @deprecated Set `CapacitorCustomPlatform` on the window object prior to runtime executing in the web app instead
+   */
+  CapacitorPlatforms.addPlatform;
+  /**
+   * @deprecated Set `CapacitorCustomPlatform` on the window object prior to runtime executing in the web app instead
+   */
+  CapacitorPlatforms.setPlatform;
+  var ExceptionCode;
+  (function (ExceptionCode) {
+    /**
+     * API is not implemented.
+     *
+     * This usually means the API can't be used because it is not implemented for
+     * the current platform.
+     */
+    ExceptionCode["Unimplemented"] = "UNIMPLEMENTED";
+    /**
+     * API is not available.
+     *
+     * This means the API can't be used right now because:
+     *   - it is currently missing a prerequisite, such as network connectivity
+     *   - it requires a particular platform or browser version
+     */
+    ExceptionCode["Unavailable"] = "UNAVAILABLE";
+  })(ExceptionCode || (ExceptionCode = {}));
+  class CapacitorException extends Error {
+    constructor(message, code, data) {
+      super(message);
+      this.message = message;
+      this.code = code;
+      this.data = data;
+    }
+  }
+  const getPlatformId = win => {
+    var _a, _b;
+    if (win === null || win === void 0 ? void 0 : win.androidBridge) {
+      return 'android';
+    } else if ((_b = (_a = win === null || win === void 0 ? void 0 : win.webkit) === null || _a === void 0 ? void 0 : _a.messageHandlers) === null || _b === void 0 ? void 0 : _b.bridge) {
+      return 'ios';
+    } else {
+      return 'web';
+    }
+  };
+  const createCapacitor = win => {
+    var _a, _b, _c, _d, _e;
+    const capCustomPlatform = win.CapacitorCustomPlatform || null;
+    const cap = win.Capacitor || {};
+    const Plugins = cap.Plugins = cap.Plugins || {};
+    /**
+     * @deprecated Use `capCustomPlatform` instead, default functions like registerPlugin will function with the new object.
+     */
+    const capPlatforms = win.CapacitorPlatforms;
+    const defaultGetPlatform = () => {
+      return capCustomPlatform !== null ? capCustomPlatform.name : getPlatformId(win);
+    };
+    const getPlatform = ((_a = capPlatforms === null || capPlatforms === void 0 ? void 0 : capPlatforms.currentPlatform) === null || _a === void 0 ? void 0 : _a.getPlatform) || defaultGetPlatform;
+    const defaultIsNativePlatform = () => getPlatform() !== 'web';
+    const isNativePlatform = ((_b = capPlatforms === null || capPlatforms === void 0 ? void 0 : capPlatforms.currentPlatform) === null || _b === void 0 ? void 0 : _b.isNativePlatform) || defaultIsNativePlatform;
+    const defaultIsPluginAvailable = pluginName => {
+      const plugin = registeredPlugins.get(pluginName);
+      if (plugin === null || plugin === void 0 ? void 0 : plugin.platforms.has(getPlatform())) {
+        // JS implementation available for the current platform.
+        return true;
+      }
+      if (getPluginHeader(pluginName)) {
+        // Native implementation available.
+        return true;
+      }
+      return false;
+    };
+    const isPluginAvailable = ((_c = capPlatforms === null || capPlatforms === void 0 ? void 0 : capPlatforms.currentPlatform) === null || _c === void 0 ? void 0 : _c.isPluginAvailable) || defaultIsPluginAvailable;
+    const defaultGetPluginHeader = pluginName => {
+      var _a;
+      return (_a = cap.PluginHeaders) === null || _a === void 0 ? void 0 : _a.find(h => h.name === pluginName);
+    };
+    const getPluginHeader = ((_d = capPlatforms === null || capPlatforms === void 0 ? void 0 : capPlatforms.currentPlatform) === null || _d === void 0 ? void 0 : _d.getPluginHeader) || defaultGetPluginHeader;
+    const handleError = err => win.console.error(err);
+    const pluginMethodNoop = (_target, prop, pluginName) => {
+      return Promise.reject("".concat(pluginName, " does not have an implementation of \"").concat(prop, "\"."));
+    };
+    const registeredPlugins = new Map();
+    const defaultRegisterPlugin = function (pluginName) {
+      let jsImplementations = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+      const registeredPlugin = registeredPlugins.get(pluginName);
+      if (registeredPlugin) {
+        console.warn("Capacitor plugin \"".concat(pluginName, "\" already registered. Cannot register plugins twice."));
+        return registeredPlugin.proxy;
+      }
+      const platform = getPlatform();
+      const pluginHeader = getPluginHeader(pluginName);
+      let jsImplementation;
+      const loadPluginImplementation = async () => {
+        if (!jsImplementation && platform in jsImplementations) {
+          jsImplementation = typeof jsImplementations[platform] === 'function' ? jsImplementation = await jsImplementations[platform]() : jsImplementation = jsImplementations[platform];
+        } else if (capCustomPlatform !== null && !jsImplementation && 'web' in jsImplementations) {
+          jsImplementation = typeof jsImplementations['web'] === 'function' ? jsImplementation = await jsImplementations['web']() : jsImplementation = jsImplementations['web'];
+        }
+        return jsImplementation;
+      };
+      const createPluginMethod = (impl, prop) => {
+        var _a, _b;
+        if (pluginHeader) {
+          const methodHeader = pluginHeader === null || pluginHeader === void 0 ? void 0 : pluginHeader.methods.find(m => prop === m.name);
+          if (methodHeader) {
+            if (methodHeader.rtype === 'promise') {
+              return options => cap.nativePromise(pluginName, prop.toString(), options);
+            } else {
+              return (options, callback) => cap.nativeCallback(pluginName, prop.toString(), options, callback);
+            }
+          } else if (impl) {
+            return (_a = impl[prop]) === null || _a === void 0 ? void 0 : _a.bind(impl);
+          }
+        } else if (impl) {
+          return (_b = impl[prop]) === null || _b === void 0 ? void 0 : _b.bind(impl);
+        } else {
+          throw new CapacitorException("\"".concat(pluginName, "\" plugin is not implemented on ").concat(platform), ExceptionCode.Unimplemented);
+        }
+      };
+      const createPluginMethodWrapper = prop => {
+        let remove;
+        const wrapper = function () {
+          for (var _len = arguments.length, args = new Array(_len), _key = 0; _key < _len; _key++) {
+            args[_key] = arguments[_key];
+          }
+          const p = loadPluginImplementation().then(impl => {
+            const fn = createPluginMethod(impl, prop);
+            if (fn) {
+              const p = fn(...args);
+              remove = p === null || p === void 0 ? void 0 : p.remove;
+              return p;
+            } else {
+              throw new CapacitorException("\"".concat(pluginName, ".").concat(prop, "()\" is not implemented on ").concat(platform), ExceptionCode.Unimplemented);
+            }
+          });
+          if (prop === 'addListener') {
+            p.remove = async () => remove();
+          }
+          return p;
+        };
+        // Some flair ✨
+        wrapper.toString = () => "".concat(prop.toString(), "() { [capacitor code] }");
+        Object.defineProperty(wrapper, 'name', {
+          value: prop,
+          writable: false,
+          configurable: false
+        });
+        return wrapper;
+      };
+      const addListener = createPluginMethodWrapper('addListener');
+      const removeListener = createPluginMethodWrapper('removeListener');
+      const addListenerNative = (eventName, callback) => {
+        const call = addListener({
+          eventName
+        }, callback);
+        const remove = async () => {
+          const callbackId = await call;
+          removeListener({
+            eventName,
+            callbackId
+          }, callback);
+        };
+        const p = new Promise(resolve => call.then(() => resolve({
+          remove
+        })));
+        p.remove = async () => {
+          console.warn("Using addListener() without 'await' is deprecated.");
+          await remove();
+        };
+        return p;
+      };
+      const proxy = new Proxy({}, {
+        get(_, prop) {
+          switch (prop) {
+            // https://github.com/facebook/react/issues/20030
+            case '$$typeof':
+              return undefined;
+            case 'toJSON':
+              return () => ({});
+            case 'addListener':
+              return pluginHeader ? addListenerNative : addListener;
+            case 'removeListener':
+              return removeListener;
+            default:
+              return createPluginMethodWrapper(prop);
+          }
+        }
+      });
+      Plugins[pluginName] = proxy;
+      registeredPlugins.set(pluginName, {
+        name: pluginName,
+        proxy,
+        platforms: new Set([...Object.keys(jsImplementations), ...(pluginHeader ? [platform] : [])])
+      });
+      return proxy;
+    };
+    const registerPlugin = ((_e = capPlatforms === null || capPlatforms === void 0 ? void 0 : capPlatforms.currentPlatform) === null || _e === void 0 ? void 0 : _e.registerPlugin) || defaultRegisterPlugin;
+    // Add in convertFileSrc for web, it will already be available in native context
+    if (!cap.convertFileSrc) {
+      cap.convertFileSrc = filePath => filePath;
+    }
+    cap.getPlatform = getPlatform;
+    cap.handleError = handleError;
+    cap.isNativePlatform = isNativePlatform;
+    cap.isPluginAvailable = isPluginAvailable;
+    cap.pluginMethodNoop = pluginMethodNoop;
+    cap.registerPlugin = registerPlugin;
+    cap.Exception = CapacitorException;
+    cap.DEBUG = !!cap.DEBUG;
+    cap.isLoggingEnabled = !!cap.isLoggingEnabled;
+    // Deprecated props
+    cap.platform = cap.getPlatform();
+    cap.isNative = cap.isNativePlatform();
+    return cap;
+  };
+  const initCapacitorGlobal = win => win.Capacitor = createCapacitor(win);
+  const Capacitor = /*#__PURE__*/initCapacitorGlobal(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : typeof window !== 'undefined' ? window : typeof global !== 'undefined' ? global : {});
+  const registerPlugin = Capacitor.registerPlugin;
+  /**
+   * @deprecated Provided for backwards compatibility for Capacitor v2 plugins.
+   * Capacitor v3 plugins should import the plugin directly. This "Plugins"
+   * export is deprecated in v3, and will be removed in v4.
+   */
+  Capacitor.Plugins;
+
+  /**
+   * Base class web plugins should extend.
+   */
+  class WebPlugin {
+    constructor(config) {
+      this.listeners = {};
+      this.windowListeners = {};
+      if (config) {
+        // TODO: add link to upgrade guide
+        console.warn("Capacitor WebPlugin \"".concat(config.name, "\" config object was deprecated in v3 and will be removed in v4."));
+        this.config = config;
+      }
+    }
+    addListener(eventName, listenerFunc) {
+      const listeners = this.listeners[eventName];
+      if (!listeners) {
+        this.listeners[eventName] = [];
+      }
+      this.listeners[eventName].push(listenerFunc);
+      // If we haven't added a window listener for this event and it requires one,
+      // go ahead and add it
+      const windowListener = this.windowListeners[eventName];
+      if (windowListener && !windowListener.registered) {
+        this.addWindowListener(windowListener);
+      }
+      const remove = async () => this.removeListener(eventName, listenerFunc);
+      const p = Promise.resolve({
+        remove
+      });
+      Object.defineProperty(p, 'remove', {
+        value: async () => {
+          console.warn("Using addListener() without 'await' is deprecated.");
+          await remove();
+        }
+      });
+      return p;
+    }
+    async removeAllListeners() {
+      this.listeners = {};
+      for (const listener in this.windowListeners) {
+        this.removeWindowListener(this.windowListeners[listener]);
+      }
+      this.windowListeners = {};
+    }
+    notifyListeners(eventName, data) {
+      const listeners = this.listeners[eventName];
+      if (listeners) {
+        listeners.forEach(listener => listener(data));
+      }
+    }
+    hasListeners(eventName) {
+      return !!this.listeners[eventName].length;
+    }
+    registerWindowListener(windowEventName, pluginEventName) {
+      this.windowListeners[pluginEventName] = {
+        registered: false,
+        windowEventName,
+        pluginEventName,
+        handler: event => {
+          this.notifyListeners(pluginEventName, event);
+        }
+      };
+    }
+    unimplemented() {
+      let msg = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'not implemented';
+      return new Capacitor.Exception(msg, ExceptionCode.Unimplemented);
+    }
+    unavailable() {
+      let msg = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'not available';
+      return new Capacitor.Exception(msg, ExceptionCode.Unavailable);
+    }
+    async removeListener(eventName, listenerFunc) {
+      const listeners = this.listeners[eventName];
+      if (!listeners) {
+        return;
+      }
+      const index = listeners.indexOf(listenerFunc);
+      this.listeners[eventName].splice(index, 1);
+      // If there are no more listeners for this type of event,
+      // remove the window listener
+      if (!this.listeners[eventName].length) {
+        this.removeWindowListener(this.windowListeners[eventName]);
+      }
+    }
+    addWindowListener(handle) {
+      window.addEventListener(handle.windowEventName, handle.handler);
+      handle.registered = true;
+    }
+    removeWindowListener(handle) {
+      if (!handle) {
+        return;
+      }
+      window.removeEventListener(handle.windowEventName, handle.handler);
+      handle.registered = false;
+    }
+  }
+  /******** END WEB VIEW PLUGIN ********/
+  /******** COOKIES PLUGIN ********/
+  /**
+   * Safely web encode a string value (inspired by js-cookie)
+   * @param str The string value to encode
+   */
+  const encode = str => encodeURIComponent(str).replace(/%(2[346B]|5E|60|7C)/g, decodeURIComponent).replace(/[()]/g, escape);
+  /**
+   * Safely web decode a string value (inspired by js-cookie)
+   * @param str The string value to decode
+   */
+  const decode = str => str.replace(/(%[\dA-F]{2})+/gi, decodeURIComponent);
+  class CapacitorCookiesPluginWeb extends WebPlugin {
+    async getCookies() {
+      const cookies = document.cookie;
+      const cookieMap = {};
+      cookies.split(';').forEach(cookie => {
+        if (cookie.length <= 0) return;
+        // Replace first "=" with CAP_COOKIE to prevent splitting on additional "="
+        let _cookie$replace$split = cookie.replace(/=/, 'CAP_COOKIE').split('CAP_COOKIE'),
+          _cookie$replace$split2 = _slicedToArray(_cookie$replace$split, 2),
+          key = _cookie$replace$split2[0],
+          value = _cookie$replace$split2[1];
+        key = decode(key).trim();
+        value = decode(value).trim();
+        cookieMap[key] = value;
+      });
+      return cookieMap;
+    }
+    async setCookie(options) {
+      try {
+        // Safely Encoded Key/Value
+        const encodedKey = encode(options.key);
+        const encodedValue = encode(options.value);
+        // Clean & sanitize options
+        const expires = "; expires=".concat((options.expires || '').replace('expires=', '')); // Default is "; expires="
+        const path = (options.path || '/').replace('path=', ''); // Default is "path=/"
+        const domain = options.url != null && options.url.length > 0 ? "domain=".concat(options.url) : '';
+        document.cookie = "".concat(encodedKey, "=").concat(encodedValue || '').concat(expires, "; path=").concat(path, "; ").concat(domain, ";");
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    }
+    async deleteCookie(options) {
+      try {
+        document.cookie = "".concat(options.key, "=; Max-Age=0");
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    }
+    async clearCookies() {
+      try {
+        const cookies = document.cookie.split(';') || [];
+        for (const cookie of cookies) {
+          document.cookie = cookie.replace(/^ +/, '').replace(/=.*/, "=;expires=".concat(new Date().toUTCString(), ";path=/"));
+        }
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    }
+    async clearAllCookies() {
+      try {
+        await this.clearCookies();
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    }
+  }
+  registerPlugin('CapacitorCookies', {
+    web: () => new CapacitorCookiesPluginWeb()
+  });
+  // UTILITY FUNCTIONS
+  /**
+   * Read in a Blob value and return it as a base64 string
+   * @param blob The blob value to convert to a base64 string
+   */
+  const readBlobAsBase64 = async blob => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64String = reader.result;
+      // remove prefix "data:application/pdf;base64,"
+      resolve(base64String.indexOf(',') >= 0 ? base64String.split(',')[1] : base64String);
+    };
+    reader.onerror = error => reject(error);
+    reader.readAsDataURL(blob);
+  });
+  /**
+   * Normalize an HttpHeaders map by lowercasing all of the values
+   * @param headers The HttpHeaders object to normalize
+   */
+  const normalizeHttpHeaders = function () {
+    let headers = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+    const originalKeys = Object.keys(headers);
+    const loweredKeys = Object.keys(headers).map(k => k.toLocaleLowerCase());
+    const normalized = loweredKeys.reduce((acc, key, index) => {
+      acc[key] = headers[originalKeys[index]];
+      return acc;
+    }, {});
+    return normalized;
+  };
+  /**
+   * Builds a string of url parameters that
+   * @param params A map of url parameters
+   * @param shouldEncode true if you should encodeURIComponent() the values (true by default)
+   */
+  const buildUrlParams = function (params) {
+    let shouldEncode = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : true;
+    if (!params) return null;
+    const output = Object.entries(params).reduce((accumulator, entry) => {
+      const _entry = _slicedToArray(entry, 2),
+        key = _entry[0],
+        value = _entry[1];
+      let encodedValue;
+      let item;
+      if (Array.isArray(value)) {
+        item = '';
+        value.forEach(str => {
+          encodedValue = shouldEncode ? encodeURIComponent(str) : str;
+          item += "".concat(key, "=").concat(encodedValue, "&");
+        });
+        // last character will always be "&" so slice it off
+        item.slice(0, -1);
+      } else {
+        encodedValue = shouldEncode ? encodeURIComponent(value) : value;
+        item = "".concat(key, "=").concat(encodedValue);
+      }
+      return "".concat(accumulator, "&").concat(item);
+    }, '');
+    // Remove initial "&" from the reduce
+    return output.substr(1);
+  };
+  /**
+   * Build the RequestInit object based on the options passed into the initial request
+   * @param options The Http plugin options
+   * @param extra Any extra RequestInit values
+   */
+  const buildRequestInit = function (options) {
+    let extra = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+    const output = Object.assign({
+      method: options.method || 'GET',
+      headers: options.headers
+    }, extra);
+    // Get the content-type
+    const headers = normalizeHttpHeaders(options.headers);
+    const type = headers['content-type'] || '';
+    // If body is already a string, then pass it through as-is.
+    if (typeof options.data === 'string') {
+      output.body = options.data;
+    }
+    // Build request initializers based off of content-type
+    else if (type.includes('application/x-www-form-urlencoded')) {
+      const params = new URLSearchParams();
+      for (const _ref of Object.entries(options.data || {})) {
+        var _ref2 = _slicedToArray(_ref, 2);
+        const key = _ref2[0];
+        const value = _ref2[1];
+        params.set(key, value);
+      }
+      output.body = params.toString();
+    } else if (type.includes('multipart/form-data') || options.data instanceof FormData) {
+      const form = new FormData();
+      if (options.data instanceof FormData) {
+        options.data.forEach((value, key) => {
+          form.append(key, value);
+        });
+      } else {
+        for (const key of Object.keys(options.data)) {
+          form.append(key, options.data[key]);
+        }
+      }
+      output.body = form;
+      const headers = new Headers(output.headers);
+      headers.delete('content-type'); // content-type will be set by `window.fetch` to includy boundary
+      output.headers = headers;
+    } else if (type.includes('application/json') || typeof options.data === 'object') {
+      output.body = JSON.stringify(options.data);
+    }
+    return output;
+  };
+  // WEB IMPLEMENTATION
+  class CapacitorHttpPluginWeb extends WebPlugin {
+    /**
+     * Perform an Http request given a set of options
+     * @param options Options to build the HTTP request
+     */
+    async request(options) {
+      const requestInit = buildRequestInit(options, options.webFetchExtra);
+      const urlParams = buildUrlParams(options.params, options.shouldEncodeUrlParams);
+      const url = urlParams ? "".concat(options.url, "?").concat(urlParams) : options.url;
+      const response = await fetch(url, requestInit);
+      const contentType = response.headers.get('content-type') || '';
+      // Default to 'text' responseType so no parsing happens
+      let _ref3 = response.ok ? options : {},
+        _ref3$responseType = _ref3.responseType,
+        responseType = _ref3$responseType === void 0 ? 'text' : _ref3$responseType;
+      // If the response content-type is json, force the response to be json
+      if (contentType.includes('application/json')) {
+        responseType = 'json';
+      }
+      let data;
+      let blob;
+      switch (responseType) {
+        case 'arraybuffer':
+        case 'blob':
+          blob = await response.blob();
+          data = await readBlobAsBase64(blob);
+          break;
+        case 'json':
+          data = await response.json();
+          break;
+        case 'document':
+        case 'text':
+        default:
+          data = await response.text();
+      }
+      // Convert fetch headers to Capacitor HttpHeaders
+      const headers = {};
+      response.headers.forEach((value, key) => {
+        headers[key] = value;
+      });
+      return {
+        data,
+        headers,
+        status: response.status,
+        url: response.url
+      };
+    }
+    /**
+     * Perform an Http GET request given a set of options
+     * @param options Options to build the HTTP request
+     */
+    async get(options) {
+      return this.request(Object.assign(Object.assign({}, options), {
+        method: 'GET'
+      }));
+    }
+    /**
+     * Perform an Http POST request given a set of options
+     * @param options Options to build the HTTP request
+     */
+    async post(options) {
+      return this.request(Object.assign(Object.assign({}, options), {
+        method: 'POST'
+      }));
+    }
+    /**
+     * Perform an Http PUT request given a set of options
+     * @param options Options to build the HTTP request
+     */
+    async put(options) {
+      return this.request(Object.assign(Object.assign({}, options), {
+        method: 'PUT'
+      }));
+    }
+    /**
+     * Perform an Http PATCH request given a set of options
+     * @param options Options to build the HTTP request
+     */
+    async patch(options) {
+      return this.request(Object.assign(Object.assign({}, options), {
+        method: 'PATCH'
+      }));
+    }
+    /**
+     * Perform an Http DELETE request given a set of options
+     * @param options Options to build the HTTP request
+     */
+    async delete(options) {
+      return this.request(Object.assign(Object.assign({}, options), {
+        method: 'DELETE'
+      }));
+    }
+  }
+  registerPlugin('CapacitorHttp', {
+    web: () => new CapacitorHttpPluginWeb()
+  });
+
+  const App$1 = registerPlugin('App', {
+    web: () => Promise.resolve().then(function () { return web; }).then(m => new m.AppWeb())
+  });
+
   let manualRefreshVersion = 0;
   const bumpImageCacheVersion = () => {
     manualRefreshVersion++;
@@ -6699,11 +7330,13 @@ var APP_com_domain_app_ZappingStream = (function () {
    *   para romper la caché vieja de wsrv.nl sin recargar texturas mientras se hace scroll.
    */
   const getOptimizedImageUrl = function (url) {
-    let width = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 320;
+    let width = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 340;
     let dateString = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : '';
-    let quality = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : 68;
+    let quality = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : 78;
     if (!url) return '';
-    let src = url.replace(/(maxresdefault|hqdefault|sddefault)(_live)?\.jpg/i, 'mqdefault$2.jpg');
+    const isYtVideoThumb = /(maxresdefault|hqdefault|sddefault|mqdefault)(_live)?\.jpg/i.test(url);
+    const useHqThumb = isYtVideoThumb && width > 380;
+    let src = isYtVideoThumb ? url.replace(/(maxresdefault|hqdefault|sddefault|mqdefault)(_live)?\.jpg/i, useHqThumb ? 'hqdefault$2.jpg' : 'mqdefault$2.jpg') : url;
     if (dateString) {
       src = getFreshImage(src, dateString);
     } else {
@@ -6712,7 +7345,9 @@ var APP_com_domain_app_ZappingStream = (function () {
       src = "".concat(src).concat(separator, "t=").concat(hourBucket, "_").concat(manualRefreshVersion);
     }
     if (src.indexOf('ytimg.com') !== -1 || src.indexOf('youtube.com') !== -1 || src.indexOf('ggpht.com') !== -1 || src.indexOf('googleusercontent.com') !== -1) {
-      return "https://wsrv.nl/?url=".concat(encodeURIComponent(src), "&w=").concat(width, "&q=").concat(quality, "&output=jpg");
+      // hqdefault.jpg es 4:3 con barras negras arriba/abajo; fit=cover a 16:9 las recorta limpio
+      const crop16x9 = useHqThumb ? "&h=".concat(Math.round(width * 9 / 16), "&fit=cover") : '';
+      return "https://wsrv.nl/?url=".concat(encodeURIComponent(src), "&w=").concat(width).concat(crop16x9, "&q=").concat(quality, "&output=jpg");
     }
     return src;
   };
@@ -6730,13 +7365,38 @@ var APP_com_domain_app_ZappingStream = (function () {
     if (!dateA || !dateB) return false;
     return dateA.getFullYear() === dateB.getFullYear() && dateA.getMonth() === dateB.getMonth() && dateA.getDate() === dateB.getDate();
   };
+  const getYoutubeChannelUrl = channel => {
+    if (!channel) return 'https://www.youtube.com';
+    const raw = String(channel.ChannelUrl || channel.ChannelLiveUrl || '').trim();
+    if (raw) {
+      return raw.replace(/\/(live|streams|featured)\/?$/i, '');
+    }
+    if (channel.ChannelName) {
+      return "https://www.youtube.com/results?search_query=".concat(encodeURIComponent(channel.ChannelName));
+    }
+    return 'https://www.youtube.com';
+  };
+  const formatYoutubeDisplayUrl = url => {
+    if (!url) return 'youtube.com';
+    let clean = String(url).replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+    try {
+      clean = decodeURIComponent(clean);
+    } catch (err) {
+      // Mantener cadena original si contiene secuencias no decodificables
+    }
+    if (clean.length > 34) {
+      return "".concat(clean.slice(0, 32), "..");
+    }
+    return clean;
+  };
 
   const API_URL$1 = 'https://zappingstream-api.vercel.app/channels';
   const verifiedVideoIds = new Set();
   const deletedVideoIds = new Set();
   const validatedDayKeys = new Set();
   const DAY_MS = 24 * 60 * 60 * 1000;
-  const SCHEDULE_WINDOW_DAYS = 8;
+  const SCHEDULE_PAST_DAYS = 6;
+  const SCHEDULE_FUTURE_DAYS = 7;
   const toDayKey = date => {
     if (!date) return '';
     return "".concat(date.getFullYear(), "-").concat(date.getMonth() + 1, "-").concat(date.getDate());
@@ -7029,9 +7689,7 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
     try {
       const freshUrl = "".concat(API_URL$1, "?_t=").concat(Date.now());
-      const response = await fetch(freshUrl, {
-        cache: 'no-store'
-      });
+      const response = await fetch(freshUrl);
       if (!response.ok) {
         throw new Error("Error HTTP: ".concat(response.status, " - ").concat(response.statusText));
       }
@@ -7041,8 +7699,8 @@ var APP_com_domain_app_ZappingStream = (function () {
       }
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      const minTime = today.getTime() - SCHEDULE_WINDOW_DAYS * DAY_MS;
-      const maxTime = today.getTime() + (SCHEDULE_WINDOW_DAYS + 1) * DAY_MS;
+      const minTime = today.getTime() - SCHEDULE_PAST_DAYS * DAY_MS;
+      const maxTime = today.getTime() + (SCHEDULE_FUTURE_DAYS + 1) * DAY_MS - 1;
 
       // 1. Limpieza sincrónica de ToBeCut, IDs vacíos, duplicados y ventana de fechas
       const sanitized = data.filter(ch => ch && ch.ChannelName).map(ch => buildCleanChannel(ch, minTime, maxTime));
@@ -7348,7 +8006,7 @@ var APP_com_domain_app_ZappingStream = (function () {
   // Escala tipográfica 10-foot UI (1920x1080)
   // ============================================
   const TYPOGRAPHY = {
-    FONT_FAMILY: 'Regular',
+    FONT_FAMILY: ['Regular', 'Roboto', 'Arial', 'sans-serif'],
     FONT_SIZE_XS: 16,
     FONT_SIZE_SMALL: 19,
     FONT_SIZE_NORMAL: 22,
@@ -8036,7 +8694,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       if (actives.length > 1) {
         ctaText = "\u25B6  OK para elegir transmisi\xF3n (".concat(actives.length, ")");
       } else if (!isLive) {
-        ctaText = '📅  OK para ver transmisiones del canal';
+        ctaText = '📱  OK para QR del canal y transmisiones';
       }
       const ctaW = Math.max(290, ctaText.length * 11 + 36);
       this.tag('Info.CtaHint').patch({
@@ -8053,7 +8711,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       const bannerFormatted = channel.ChannelBannerUrl ? formatBannerUrl(channel.ChannelBannerUrl) : '';
       const isBannerPhoto = Boolean(!isLive && bannerFormatted);
       const rawBackdrop = isLive ? mainActive.ThumbnailUrl || bannerFormatted || channel.ChannelImgUrl || '' : bannerFormatted || channel.LatestPreviewThumb || channel.ChannelImgUrl || '';
-      const nextSrc = rawBackdrop ? getOptimizedImageUrl(rawBackdrop, isBannerPhoto ? 640 : 480, isLive ? channel.LastActivityAt || 'live' : '', 66) : '';
+      const nextSrc = rawBackdrop ? getOptimizedImageUrl(rawBackdrop, isBannerPhoto ? 960 : 720, isLive ? channel.LastActivityAt || 'live' : '', 80) : '';
       if (this._backdropTimer) {
         clearTimeout(this._backdropTimer);
         this._backdropTimer = null;
@@ -8197,6 +8855,383 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
   }
 
+  /**
+   * Generador local ISO/IEC 18004 de códigos QR (Modo Byte UTF-8, Nivel ECC M, Versiones 1 a 10).
+   * Renderiza directo en un <canvas> fuera de pantalla para Lightning.Tools.getCanvasTexture:
+   * - Cero latencia de red, cero dependencias externas y sin problemas de CORS/SSL en Smart TVs.
+   */
+
+  // Tabla Versiones 1..10 (Nivel ECC M = formato bits 00):
+  // [version, ecCodewordsPerBlock, g1Blocks, g1DataCw, g2Blocks, g2DataCw, alignmentCoords]
+  const VERSION_TABLE_M = [null, [1, 10, 1, 16, 0, 0, []], [2, 16, 1, 28, 0, 0, [6, 18]], [3, 26, 1, 44, 0, 0, [6, 22]], [4, 18, 2, 32, 0, 0, [6, 26]], [5, 24, 2, 43, 0, 0, [6, 30]], [6, 16, 4, 27, 0, 0, [6, 34]], [7, 18, 4, 31, 0, 0, [6, 22, 38]], [8, 22, 2, 38, 2, 39, [6, 24, 42]], [9, 22, 3, 36, 2, 37, [6, 26, 46]], [10, 26, 4, 43, 1, 44, [6, 28, 50]]];
+  const encodeUtf8Bytes = str => {
+    const utf8 = unescape(encodeURIComponent(String(str || '')));
+    const out = [];
+    for (let i = 0; i < utf8.length; i++) {
+      out.push(utf8.charCodeAt(i) & 0xff);
+    }
+    return out;
+  };
+  const gfMul = (x, y) => {
+    let z = 0;
+    for (let i = 7; i >= 0; i--) {
+      z = z << 1 ^ (z >>> 7) * 0x11d;
+      z ^= (y >>> i & 1) * x;
+    }
+    return z;
+  };
+  const rsComputeDivisor = degree => {
+    const result = [];
+    for (let i = 0; i < degree - 1; i++) result.push(0);
+    result.push(1);
+    let root = 1;
+    for (let i = 0; i < degree; i++) {
+      for (let j = 0; j < result.length; j++) {
+        result[j] = gfMul(result[j], root);
+        if (j + 1 < result.length) {
+          result[j] ^= result[j + 1];
+        }
+      }
+      root = gfMul(root, 0x02);
+    }
+    return result;
+  };
+  const rsComputeRemainder = (data, divisor) => {
+    const result = divisor.map(() => 0);
+    for (let b = 0; b < data.length; b++) {
+      const factor = data[b] ^ result.shift();
+      result.push(0);
+      for (let i = 0; i < divisor.length; i++) {
+        result[i] ^= gfMul(divisor[i], factor);
+      }
+    }
+    return result;
+  };
+  const appendBits = (val, len, bitList) => {
+    for (let i = len - 1; i >= 0; i--) {
+      bitList.push(val >>> i & 1);
+    }
+  };
+  const getBit = (x, i) => (x >>> i & 1) !== 0;
+  const maskPredicate = (mask, x, y) => {
+    if (mask === 0) return (x + y) % 2 === 0;
+    if (mask === 1) return y % 2 === 0;
+    if (mask === 2) return x % 3 === 0;
+    if (mask === 3) return (x + y) % 3 === 0;
+    if (mask === 4) return (Math.floor(y / 2) + Math.floor(x / 3)) % 2 === 0;
+    if (mask === 5) return x * y % 2 + x * y % 3 === 0;
+    if (mask === 6) return (x * y % 2 + x * y % 3) % 2 === 0;
+    return ((x + y) % 2 + x * y % 3) % 2 === 0;
+  };
+  const computePenaltyScore = (modules, size) => {
+    let score = 0;
+
+    // Regla 1: corridas de 5+ módulos iguales en filas y columnas
+    for (let y = 0; y < size; y++) {
+      let runColor = modules[y][0];
+      let runLen = 1;
+      for (let x = 1; x < size; x++) {
+        if (modules[y][x] === runColor) {
+          runLen++;
+          if (runLen === 5) score += 3;else if (runLen > 5) score += 1;
+        } else {
+          runColor = modules[y][x];
+          runLen = 1;
+        }
+      }
+    }
+    for (let x = 0; x < size; x++) {
+      let runColor = modules[0][x];
+      let runLen = 1;
+      for (let y = 1; y < size; y++) {
+        if (modules[y][x] === runColor) {
+          runLen++;
+          if (runLen === 5) score += 3;else if (runLen > 5) score += 1;
+        } else {
+          runColor = modules[y][x];
+          runLen = 1;
+        }
+      }
+    }
+
+    // Regla 2: bloques 2x2 del mismo color
+    for (let y = 0; y < size - 1; y++) {
+      for (let x = 0; x < size - 1; x++) {
+        const c = modules[y][x];
+        if (c === modules[y][x + 1] && c === modules[y + 1][x] && c === modules[y + 1][x + 1]) {
+          score += 3;
+        }
+      }
+    }
+    return score;
+  };
+  const generateQrMatrix = text => {
+    const bytes = encodeUtf8Bytes(text);
+    let spec = null;
+    for (let v = 1; v <= 10; v++) {
+      const candidate = VERSION_TABLE_M[v];
+      const totalDataCw = candidate[2] * candidate[3] + candidate[4] * candidate[5];
+      const countIndicatorBits = v <= 9 ? 8 : 16;
+      const neededBits = 4 + countIndicatorBits + bytes.length * 8;
+      if (neededBits <= totalDataCw * 8) {
+        spec = candidate;
+        break;
+      }
+    }
+
+    // Si excede 180+ bytes, truncar limpio para caber siempre en Versión 10
+    let safeBytes = bytes;
+    if (!spec) {
+      spec = VERSION_TABLE_M[10];
+      const maxBytes = spec[2] * spec[3] + spec[4] * spec[5] - 3;
+      safeBytes = bytes.slice(0, maxBytes);
+    }
+    const version = spec[0];
+    const ecCwPerBlock = spec[1];
+    const g1Blocks = spec[2];
+    const g1DataCw = spec[3];
+    const g2Blocks = spec[4];
+    const g2DataCw = spec[5];
+    const alignCoords = spec[6];
+    const totalDataCw = g1Blocks * g1DataCw + g2Blocks * g2DataCw;
+
+    // 1. Armar flujo de bits en modo Byte (0100)
+    const dataBits = [];
+    appendBits(0x4, 4, dataBits);
+    appendBits(safeBytes.length, version <= 9 ? 8 : 16, dataBits);
+    for (let i = 0; i < safeBytes.length; i++) {
+      appendBits(safeBytes[i], 8, dataBits);
+    }
+
+    // Terminador (hasta 4 ceros) + alineación a byte + pad 0xEC / 0x11
+    const capacityBits = totalDataCw * 8;
+    appendBits(0, Math.min(4, capacityBits - dataBits.length), dataBits);
+    appendBits(0, (8 - dataBits.length % 8) % 8, dataBits);
+    const dataCodewords = [];
+    for (let i = 0; i < dataBits.length; i += 8) {
+      let byteVal = 0;
+      for (let b = 0; b < 8; b++) {
+        byteVal = byteVal << 1 | dataBits[i + b];
+      }
+      dataCodewords.push(byteVal);
+    }
+    let padToggle = 0;
+    while (dataCodewords.length < totalDataCw) {
+      dataCodewords.push(padToggle % 2 === 0 ? 0xec : 0x11);
+      padToggle++;
+    }
+
+    // 2. Dividir en bloques Reed-Solomon e intercalar
+    const rsDivisor = rsComputeDivisor(ecCwPerBlock);
+    const blocksData = [];
+    const blocksEcc = [];
+    let offset = 0;
+    const totalBlocks = g1Blocks + g2Blocks;
+    for (let b = 0; b < totalBlocks; b++) {
+      const blockLen = b < g1Blocks ? g1DataCw : g2DataCw;
+      const slice = dataCodewords.slice(offset, offset + blockLen);
+      offset += blockLen;
+      blocksData.push(slice);
+      blocksEcc.push(rsComputeRemainder(slice, rsDivisor));
+    }
+    const interleaved = [];
+    const maxDataLen = Math.max(g1DataCw, g2DataCw);
+    for (let i = 0; i < maxDataLen; i++) {
+      for (let b = 0; b < totalBlocks; b++) {
+        if (i < blocksData[b].length) {
+          interleaved.push(blocksData[b][i]);
+        }
+      }
+    }
+    for (let i = 0; i < ecCwPerBlock; i++) {
+      for (let b = 0; b < totalBlocks; b++) {
+        interleaved.push(blocksEcc[b][i]);
+      }
+    }
+    const allBits = [];
+    for (let i = 0; i < interleaved.length; i++) {
+      appendBits(interleaved[i], 8, allBits);
+    }
+
+    // 3. Construir grilla S x S y patrones funcionales
+    const size = version * 4 + 17;
+    const modules = [];
+    const isFunction = [];
+    for (let y = 0; y < size; y++) {
+      const mRow = [];
+      const fRow = [];
+      for (let x = 0; x < size; x++) {
+        mRow.push(false);
+        fRow.push(false);
+      }
+      modules.push(mRow);
+      isFunction.push(fRow);
+    }
+    const setFunc = (x, y, isDark) => {
+      if (x < 0 || x >= size || y < 0 || y >= size) return;
+      modules[y][x] = Boolean(isDark);
+      isFunction[y][x] = true;
+    };
+
+    // Patrones de sincronismo (Timing)
+    for (let i = 0; i < size; i++) {
+      setFunc(6, i, i % 2 === 0);
+      setFunc(i, 6, i % 2 === 0);
+    }
+
+    // 3 Finder patterns + separadores blancos
+    const drawFinder = (cx, cy) => {
+      for (let dy = -4; dy <= 4; dy++) {
+        for (let dx = -4; dx <= 4; dx++) {
+          const xx = cx + dx;
+          const yy = cy + dy;
+          if (xx >= 0 && xx < size && yy >= 0 && yy < size) {
+            const dist = Math.max(Math.abs(dx), Math.abs(dy));
+            setFunc(xx, yy, dist !== 2 && dist !== 4);
+          }
+        }
+      }
+    };
+    drawFinder(3, 3);
+    drawFinder(size - 4, 3);
+    drawFinder(3, size - 4);
+
+    // Alignment patterns
+    for (let i = 0; i < alignCoords.length; i++) {
+      for (let j = 0; j < alignCoords.length; j++) {
+        const isFinderCorner = i === 0 && j === 0 || i === 0 && j === alignCoords.length - 1 || i === alignCoords.length - 1 && j === 0;
+        if (!isFinderCorner) {
+          const cx = alignCoords[j];
+          const cy = alignCoords[i];
+          for (let dy = -2; dy <= 2; dy++) {
+            for (let dx = -2; dx <= 2; dx++) {
+              setFunc(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+            }
+          }
+        }
+      }
+    }
+
+    // Reservar bits de formato (y versión si V >= 7) antes de volcar datos
+    const drawFormatBits = mask => {
+      // Nivel ECC M = 00 -> data = (0 << 3) | mask = mask
+      const data = mask & 0x7;
+      let rem = data;
+      for (let i = 0; i < 10; i++) {
+        rem = rem << 1 ^ (rem >>> 9) * 0x537;
+      }
+      const bits = (data << 10 | rem) ^ 0x5412;
+      for (let i = 0; i <= 5; i++) setFunc(8, i, getBit(bits, i));
+      setFunc(8, 7, getBit(bits, 6));
+      setFunc(8, 8, getBit(bits, 7));
+      setFunc(7, 8, getBit(bits, 8));
+      for (let i = 9; i < 15; i++) setFunc(14 - i, 8, getBit(bits, i));
+      for (let i = 0; i < 8; i++) setFunc(size - 1 - i, 8, getBit(bits, i));
+      for (let i = 8; i < 15; i++) setFunc(8, size - 15 + i, getBit(bits, i));
+      setFunc(8, size - 8, true);
+    };
+    drawFormatBits(0);
+    if (version >= 7) {
+      let rem = version;
+      for (let i = 0; i < 12; i++) {
+        rem = rem << 1 ^ (rem >>> 11) * 0x1f25;
+      }
+      const bits = version << 12 | rem;
+      for (let i = 0; i < 18; i++) {
+        const a = size - 11 + i % 3;
+        const b = Math.floor(i / 3);
+        const bit = getBit(bits, i);
+        setFunc(a, b, bit);
+        setFunc(b, a, bit);
+      }
+    }
+
+    // 4. Volcar bits en zigzag de derecha a izquierda
+    let bitIdx = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) {
+        for (let j = 0; j < 2; j++) {
+          const x = right - j;
+          const upward = (right + 1 & 2) === 0;
+          const y = upward ? size - 1 - vert : vert;
+          if (!isFunction[y][x]) {
+            modules[y][x] = bitIdx < allBits.length ? allBits[bitIdx] === 1 : false;
+            bitIdx++;
+          }
+        }
+      }
+    }
+
+    // 5. Elegir la mejor máscara (0..7) según menor penalización visual
+    let bestMask = 0;
+    let bestScore = Infinity;
+    for (let mask = 0; mask < 8; mask++) {
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          if (!isFunction[y][x] && maskPredicate(mask, x, y)) {
+            modules[y][x] = !modules[y][x];
+          }
+        }
+      }
+      drawFormatBits(mask);
+      const score = computePenaltyScore(modules, size);
+      if (score < bestScore) {
+        bestScore = score;
+        bestMask = mask;
+      }
+      // Revertir para probar la siguiente máscara
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          if (!isFunction[y][x] && maskPredicate(mask, x, y)) {
+            modules[y][x] = !modules[y][x];
+          }
+        }
+      }
+    }
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (!isFunction[y][x] && maskPredicate(bestMask, x, y)) {
+          modules[y][x] = !modules[y][x];
+        }
+      }
+    }
+    drawFormatBits(bestMask);
+    return modules;
+  };
+
+  /**
+   * Crea una textura nativa de Lightning (StaticCanvasTexture) con quiet-zone blanca de 3.5+ módulos
+   * y píxeles enteros ultra nítidos para escaneo instantáneo desde el sillón frente al TV.
+   */
+  const createQrCanvasTexture = function (Lightning, text) {
+    let targetPx = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : 248;
+    const safeText = String(text || 'https://www.youtube.com');
+    return Lightning.Tools.getCanvasTexture(cb => {
+      const matrix = generateQrMatrix(safeText);
+      const count = matrix.length;
+      const quietModules = 4;
+      const totalModules = count + quietModules * 2;
+      const cellPx = Math.max(3, Math.floor(targetPx / totalModules));
+      const padPx = Math.floor((targetPx - count * cellPx) / 2);
+      const canvas = document.createElement('canvas');
+      canvas.width = targetPx;
+      canvas.height = targetPx;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, targetPx, targetPx);
+      ctx.fillStyle = '#0A0A0C';
+      for (let y = 0; y < count; y++) {
+        for (let x = 0; x < count; x++) {
+          if (matrix[y][x]) {
+            ctx.fillRect(padPx + x * cellPx, padPx + y * cellPx, cellPx, cellPx);
+          }
+        }
+      }
+      cb(null, canvas);
+    }, "qr_".concat(targetPx, "_").concat(safeText));
+  };
+
   class InfoModal extends Lightning$1.Component {
     static _template() {
       return {
@@ -8313,38 +9348,97 @@ var APP_com_domain_app_ZappingStream = (function () {
               y: 64,
               text: {
                 text: '',
-                fontSize: 42,
+                fontSize: 40,
                 fontStyle: 'bold',
                 fontFace: TYPOGRAPHY.FONT_FAMILY,
                 textColor: COLORS.TEXT_WHITE,
                 maxLines: 1,
-                wordWrapWidth: 940,
+                wordWrapWidth: 576,
                 textOverflow: 'ellipsis'
               }
             },
             Meta: {
               x: 196,
-              y: 122,
+              y: 120,
               text: {
                 text: '',
-                fontSize: 22,
+                fontSize: 21,
                 fontStyle: 'bold',
                 fontFace: TYPOGRAPHY.FONT_FAMILY,
-                textColor: COLORS.NETFLIX_RED
+                textColor: COLORS.NETFLIX_RED,
+                maxLines: 1,
+                wordWrapWidth: 576,
+                textOverflow: 'ellipsis'
               }
             },
             Description: {
               x: 76,
-              y: 200,
+              y: 196,
               text: {
                 text: '',
-                fontSize: 24,
+                fontSize: 23,
                 fontFace: TYPOGRAPHY.FONT_FAMILY,
                 textColor: COLORS.TEXT_LIGHT,
-                wordWrapWidth: 1068,
-                maxLines: 10,
-                lineHeight: 36,
+                wordWrapWidth: 696,
+                maxLines: 11,
+                lineHeight: 35,
                 textOverflow: 'ellipsis'
+              }
+            },
+            QrCard: {
+              x: 816,
+              y: 62,
+              w: 328,
+              h: 432,
+              rect: true,
+              color: COLORS.BG_PANEL,
+              shader: {
+                type: Lightning$1.shaders.RoundedRectangle,
+                radius: BORDER_RADIUS.LARGE
+              },
+              QrImage: {
+                x: 34,
+                y: 26,
+                w: 260,
+                h: 260
+              },
+              QrTitle: {
+                mountX: 0.5,
+                x: 164,
+                y: 306,
+                text: {
+                  text: '📱 Canal en YouTube',
+                  fontSize: 22,
+                  fontStyle: 'bold',
+                  fontFace: TYPOGRAPHY.FONT_FAMILY,
+                  textColor: COLORS.TEXT_WHITE
+                }
+              },
+              QrSub: {
+                mountX: 0.5,
+                x: 164,
+                y: 340,
+                text: {
+                  text: 'Escaneá con la cámara del celu',
+                  fontSize: 17,
+                  fontFace: TYPOGRAPHY.FONT_FAMILY,
+                  textColor: COLORS.TEXT_GRAY
+                }
+              },
+              QrUrl: {
+                mountX: 0.5,
+                x: 164,
+                y: 376,
+                text: {
+                  text: '',
+                  fontSize: 17,
+                  fontStyle: 'bold',
+                  fontFace: TYPOGRAPHY.FONT_FAMILY,
+                  textColor: COLORS.ACCENT_BLUE,
+                  maxLines: 1,
+                  wordWrapWidth: 296,
+                  textOverflow: 'ellipsis'
+                }
               }
             }
           },
@@ -8404,7 +9498,8 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
     _construct() {
       this._mode = 'about'; // 'about' | 'channel'
-      this._btnIndex = 0; // 0 = PrimaryBtn (si channel), 1 = CloseBtn
+      this._btnIndex = 0; // 0 = PrimaryBtn (si activo), 1 = CloseBtn
+      this._hasPrimaryBtn = false;
       this._channel = null;
       this._onPlayChannel = null;
     }
@@ -8424,6 +9519,7 @@ var APP_com_domain_app_ZappingStream = (function () {
         this._mode = 'about';
         this._channel = null;
         this._onPlayChannel = null;
+        this._hasPrimaryBtn = false;
         this._btnIndex = 1;
         this.tag('Content.AboutView').alpha = 1;
         this.tag('Content.ChannelView').alpha = 0;
@@ -8435,22 +9531,28 @@ var APP_com_domain_app_ZappingStream = (function () {
       this._mode = 'channel';
       this._channel = data.channel;
       this._onPlayChannel = data.onPlayChannel;
-      this._btnIndex = 0;
       const ch = data.channel;
       const activesCount = ch.Actives ? Object.keys(ch.Actives).length : 0;
       const upcomingCount = ch.Upcoming ? Object.keys(ch.Upcoming).length : 0;
+      const showPrimary = Boolean(activesCount > 0 || !data.hideTransmissionsAction);
+      this._hasPrimaryBtn = showPrimary;
+      this._btnIndex = showPrimary ? 0 : 1;
       this.tag('Content.AboutView').alpha = 0;
       this.tag('Content.ChannelView').alpha = 1;
-      const avatarSrc = ch.ChannelImgUrl ? getOptimizedImageUrl(ch.ChannelImgUrl, 160) : '';
+      const avatarSrc = ch.ChannelImgUrl ? getOptimizedImageUrl(ch.ChannelImgUrl, 160, '', 78) : '';
       if (avatarSrc) {
         this.tag('Content.ChannelView.Avatar').alpha = 0.001;
         this.tag('Content.ChannelView.Avatar').src = avatarSrc;
         this.tag('Content.ChannelView.Name').x = 196;
         this.tag('Content.ChannelView.Meta').x = 196;
+        this.tag('Content.ChannelView.Name').text.wordWrapWidth = 576;
+        this.tag('Content.ChannelView.Meta').text.wordWrapWidth = 576;
       } else {
         this.tag('Content.ChannelView.Avatar').alpha = 0;
         this.tag('Content.ChannelView.Name').x = 76;
         this.tag('Content.ChannelView.Meta').x = 76;
+        this.tag('Content.ChannelView.Name').text.wordWrapWidth = 696;
+        this.tag('Content.ChannelView.Meta').text.wordWrapWidth = 696;
       }
       this.tag('Content.ChannelView.Name').text.text = ch.ChannelName || '';
       const metaParts = [];
@@ -8461,23 +9563,31 @@ var APP_com_domain_app_ZappingStream = (function () {
       if (upcomingCount > 0) metaParts.push("".concat(upcomingCount, " pr\xF3ximas en gu\xEDa"));
       this.tag('Content.ChannelView.Meta').text.text = metaParts.join('   •   ');
       this.tag('Content.ChannelView.Description').text.text = ch.ChannelDescription || 'Sin descripción disponible para este canal.';
-      this.tag('Content.Actions.PrimaryBtn').patch({
-        alpha: 1,
-        x: 350,
-        w: 250,
-        Label: {
-          x: 125,
-          text: {
-            text: activesCount > 0 ? '▶  Ver en vivo' : '📅  Transmisiones'
+      const ytUrl = getYoutubeChannelUrl(ch);
+      this.tag('Content.ChannelView.QrCard.QrImage').texture = createQrCanvasTexture(Lightning$1, ytUrl, 260);
+      this.tag('Content.ChannelView.QrCard.QrUrl').text.text = formatYoutubeDisplayUrl(ytUrl);
+      if (showPrimary) {
+        this.tag('Content.Actions.PrimaryBtn').patch({
+          alpha: 1,
+          x: 350,
+          w: 250,
+          Label: {
+            x: 125,
+            text: {
+              text: activesCount > 0 ? '▶  Ver en vivo' : '📅  Transmisiones'
+            }
           }
-        }
-      });
-      this.tag('Content.Actions.CloseBtn').x = 625;
+        });
+        this.tag('Content.Actions.CloseBtn').x = 625;
+      } else {
+        this.tag('Content.Actions.PrimaryBtn').alpha = 0;
+        this.tag('Content.Actions.CloseBtn').x = 495;
+      }
       this._updateButtonsVisual();
     }
     _updateButtonsVisual() {
-      const primaryFocused = this._mode === 'channel' && this._btnIndex === 0;
-      const closeFocused = this._mode !== 'channel' || this._btnIndex === 1;
+      const primaryFocused = this._mode === 'channel' && this._hasPrimaryBtn && this._btnIndex === 0;
+      const closeFocused = this._mode !== 'channel' || !this._hasPrimaryBtn || this._btnIndex === 1;
       this.tag('Content.Actions.PrimaryBtn').patch({
         color: primaryFocused ? COLORS.FOCUS_WHITE : COLORS.NETFLIX_RED,
         Label: {
@@ -8496,21 +9606,21 @@ var APP_com_domain_app_ZappingStream = (function () {
       });
     }
     _handleLeft() {
-      if (this._mode === 'channel' && this._btnIndex === 1) {
+      if (this._mode === 'channel' && this._hasPrimaryBtn && this._btnIndex === 1) {
         this._btnIndex = 0;
         this._updateButtonsVisual();
       }
       return true;
     }
     _handleRight() {
-      if (this._mode === 'channel' && this._btnIndex === 0) {
+      if (this._mode === 'channel' && this._hasPrimaryBtn && this._btnIndex === 0) {
         this._btnIndex = 1;
         this._updateButtonsVisual();
       }
       return true;
     }
     _handleEnter() {
-      if (this._mode === 'channel' && this._btnIndex === 0 && this._channel && this._onPlayChannel) {
+      if (this._mode === 'channel' && this._hasPrimaryBtn && this._btnIndex === 0 && this._channel && this._onPlayChannel) {
         const targetChannel = this._channel;
         const playFn = this._onPlayChannel;
         if (this._onCloseCallback) this._onCloseCallback();
@@ -8763,12 +9873,15 @@ var APP_com_domain_app_ZappingStream = (function () {
         try {
           const data = JSON.parse(event.data);
           if (data.event === 'onReady') {
+            this._sendPlayerCommand('setPlaybackQualityRange', ['hd720', 'hd1080']);
+            this._sendPlayerCommand('setPlaybackQuality', ['hd1080']);
             this._applyCaptionsState();
           } else if (data.event === 'infoDelivery' && data.info) {
             if (data.info.currentTime !== undefined) this._currentTime = data.info.currentTime;
             if (data.info.duration !== undefined) this._duration = data.info.duration;
             if (data.info.playerState === 1 && !this._appliedInitialCc) {
               this._appliedInitialCc = true;
+              this._sendPlayerCommand('setPlaybackQualityRange', ['hd720', 'hd1080']);
               this._applyCaptionsState();
             }
           }
@@ -8785,7 +9898,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       this._loadedWithCcPolicy = this._ccEnabled;
       this._iframe = document.createElement('iframe');
       this._iframe.className = 'tv-iframe';
-      this._iframe.src = "https://www.youtube-nocookie.com/embed/".concat(this._videoId, "?autoplay=1&fs=1&modestbranding=1&rel=0&hl=es&cc_load_policy=").concat(ccPolicy).concat(ccLang).concat(startParam, "&enablejsapi=1").concat(originParam);
+      this._iframe.src = "https://www.youtube-nocookie.com/embed/".concat(this._videoId, "?autoplay=1&fs=1&vq=hd1080&modestbranding=1&rel=0&hl=es&cc_load_policy=").concat(ccPolicy).concat(ccLang).concat(startParam, "&enablejsapi=1").concat(originParam);
       this._iframe.frameBorder = '0';
       this._iframe.referrerPolicy = 'strict-origin-when-cross-origin';
       this._iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
@@ -8979,28 +10092,28 @@ var APP_com_domain_app_ZappingStream = (function () {
           mountY: 1,
           x: w => w - 10,
           y: h => h - 10,
-          h: 24,
-          w: 90,
+          h: 28,
+          w: 96,
           rect: true,
           color: COLORS.LIVE_BADGE,
           alpha: 0,
           Dot: {
-            w: 6,
-            h: 6,
-            x: 8,
+            w: 7,
+            h: 7,
+            x: 9,
             mountY: 0.5,
-            y: 12,
+            y: 14,
             rect: true,
             color: COLORS.TEXT_WHITE,
             alpha: 0
           },
           Text: {
-            x: 8,
+            x: 9,
             mountY: 0.5,
-            y: 13,
+            y: 15,
             text: {
               text: '',
-              fontSize: 13,
+              fontSize: 15,
               fontStyle: 'bold',
               fontFace: TYPOGRAPHY.FONT_FAMILY,
               textColor: COLORS.TEXT_WHITE
@@ -9058,8 +10171,8 @@ var APP_com_domain_app_ZappingStream = (function () {
       }
       const initials = this._fallbackText ? this._fallbackText.trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('') : 'TV';
       this.tag('Fallback.Initials').text.text = initials;
-      const targetImgWidth = isLogoMode ? 150 : 320;
-      const nextSrc = data.imageUrl ? getOptimizedImageUrl(data.imageUrl, targetImgWidth, data.cacheKey, 65) : '';
+      const targetImgWidth = isLogoMode ? 180 : Math.max(340, Math.round(cardW));
+      const nextSrc = data.imageUrl ? getOptimizedImageUrl(data.imageUrl, targetImgWidth, data.cacheKey, 78) : '';
       if (nextSrc) {
         if (oldSrc !== nextSrc || !this.tag('Image').src) {
           this._finalSrc = nextSrc;
@@ -9107,12 +10220,12 @@ var APP_com_domain_app_ZappingStream = (function () {
       label.text.textColor = textColor;
       if (hasDot) {
         dot.alpha = 1;
-        label.x = 19;
-        badge.w = text.length * 8 + 28;
+        label.x = 21;
+        badge.w = Math.round(text.length * 9.5) + 30;
       } else {
         dot.alpha = 0;
-        label.x = 9;
-        badge.w = text.length * 8 + 18;
+        label.x = 10;
+        badge.w = Math.round(text.length * 9.5) + 20;
       }
     }
     _handleEnter() {
@@ -9122,13 +10235,21 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
   }
 
-  const DAY_BTN_W = 188;
-  const DAY_BTN_STEP = 202; // 188 + 14 gap
-  const EVENT_W = 336;
-  const EVENT_H = 254;
-  const EVENT_STEP = 356; // 336 + 20 gap
-  const ROW_STRIDE = 276; // 254 + 22 gap
-  const SIDEBAR_W = 224;
+  const DAY_BTN_W = 204;
+  const DAY_BTN_STEP = 218; // 204 + 14 gap
+  const DAYS_PAST = 6;
+  const DAYS_FUTURE = 7;
+  const TODAY_DAY_INDEX = DAYS_PAST; // Índice 6 = Hoy (rango -6 a +7 = 14 días, sin repetir el día de la semana anterior)
+  const THUMB_H$1 = 207; // 368 * 9 / 16 (16:9 exacto)
+  const META_H = 155;
+  const EVENT_W = 368;
+  const EVENT_H = THUMB_H$1 + META_H; // 362
+  const EVENT_STEP = 388; // 368 + 20 gap
+  const ROW_STRIDE = 384; // 362 + 22 gap
+  const SIDEBAR_W = 236;
+  const TRACK_X = 316;
+  const USABLE_TRACK_W = 1920 - (TRACK_X + 8) - SPACING.SAFE_X; // 1532 (4 cards exactas)
+  const TRACK_BOUNDS_W = USABLE_TRACK_W + 16;
   const BORDER$2 = 4;
 
   // ==========================================
@@ -9138,7 +10259,7 @@ var APP_com_domain_app_ZappingStream = (function () {
     static _template() {
       return {
         w: DAY_BTN_W,
-        h: 50,
+        h: 54,
         rect: true,
         color: COLORS.BG_PANEL,
         shader: {
@@ -9148,10 +10269,10 @@ var APP_com_domain_app_ZappingStream = (function () {
         Label: {
           mount: 0.5,
           x: DAY_BTN_W / 2,
-          y: 25,
+          y: 27,
           text: {
             text: '',
-            fontSize: 20,
+            fontSize: 23,
             fontFace: TYPOGRAPHY.FONT_FAMILY,
             textColor: COLORS.TEXT_LIGHT
           }
@@ -9160,8 +10281,8 @@ var APP_com_domain_app_ZappingStream = (function () {
           alpha: 0,
           mountX: 0.5,
           x: DAY_BTN_W / 2,
-          y: 42,
-          w: 28,
+          y: 45,
+          w: 32,
           h: 4,
           rect: true,
           color: COLORS.NETFLIX_RED
@@ -9252,24 +10373,24 @@ var APP_com_domain_app_ZappingStream = (function () {
             x: 0,
             y: 0,
             w: EVENT_W,
-            h: 189,
+            h: THUMB_H$1,
             type: VideoCard
           },
           TimeBadge: {
             x: 10,
             y: 10,
-            h: 26,
-            w: 92,
+            h: 32,
+            w: 104,
             rect: true,
             color: 0xd90a0a0c,
             zIndex: 2,
             Label: {
-              x: 9,
+              x: 11,
               mountY: 0.5,
-              y: 14,
+              y: 17,
               text: {
                 text: '',
-                fontSize: 15,
+                fontSize: 18,
                 fontStyle: 'bold',
                 fontFace: TYPOGRAPHY.FONT_FAMILY,
                 textColor: COLORS.TEXT_WHITE
@@ -9278,24 +10399,26 @@ var APP_com_domain_app_ZappingStream = (function () {
           },
           MetaArea: {
             x: 0,
-            y: 189,
+            y: THUMB_H$1,
             w: EVENT_W,
-            h: 65,
+            h: META_H,
             rect: true,
             color: COLORS.BG_CARD,
+            clipping: true,
             Title: {
               x: 12,
-              y: 9,
+              y: 10,
               w: EVENT_W - 24,
               text: {
                 text: '',
-                fontSize: 18,
+                fontSize: 22,
                 fontFace: TYPOGRAPHY.FONT_FAMILY,
                 textColor: COLORS.TEXT_LIGHT,
-                maxLines: 2,
-                textOverflow: 'ellipsis',
+                wordWrap: true,
                 wordWrapWidth: EVENT_W - 24,
-                lineHeight: 23
+                wordBreak: true,
+                maxLines: 0,
+                lineHeight: 27
               }
             }
           }
@@ -9350,7 +10473,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       } else if (ev.Live) {
         timeText = "\u25CF ".concat(start);
       }
-      const badgeW = Math.max(timeText.length * 9 + 20, 72);
+      const badgeW = Math.max(Math.round(timeText.length * 10.8) + 22, 84);
       this.tag('CardBody.TimeBadge').patch({
         w: badgeW,
         color: ev.Live ? COLORS.NETFLIX_RED : 0xd90a0a0c,
@@ -9374,7 +10497,15 @@ var APP_com_domain_app_ZappingStream = (function () {
         isPast: Boolean(ev.IsPast && !ev.Live),
         isUpcoming: Boolean(!ev.IsPast && !ev.Live)
       };
-      this.tag('CardBody.MetaArea.Title').text.text = ev.Title || 'Transmisión programada';
+      const fullTitle = (ev.Title || 'Transmisión programada').trim();
+      const isVeryLongTitle = fullTitle.length > 88;
+      this.tag('CardBody.MetaArea.Title').patch({
+        text: {
+          text: fullTitle,
+          fontSize: isVeryLongTitle ? 20 : 22,
+          lineHeight: isVeryLongTitle ? 24 : 27
+        }
+      });
     }
     _focus() {
       this.patch({
@@ -9439,52 +10570,52 @@ var APP_com_domain_app_ZappingStream = (function () {
             rect: true,
             color: COLORS.BG_DARK,
             Logo: {
-              x: 80,
-              y: 22,
-              w: 64,
-              h: 64,
+              x: Math.round((SIDEBAR_W - 72) / 2),
+              y: 26,
+              w: 72,
+              h: 72,
               alpha: 0
             },
             LiveDot: {
               alpha: 0,
-              x: 134,
-              y: 74,
-              w: 12,
-              h: 12,
+              x: 142,
+              y: 84,
+              w: 13,
+              h: 13,
               rect: true,
               color: COLORS.NETFLIX_RED
             },
             Name: {
-              x: 14,
-              y: 100,
-              w: 196,
+              x: 12,
+              y: 114,
+              w: SIDEBAR_W - 24,
               text: {
                 text: '',
-                fontSize: 20,
+                fontSize: 23,
                 fontStyle: 'bold',
                 fontFace: TYPOGRAPHY.FONT_FAMILY,
                 textColor: COLORS.TEXT_WHITE,
-                wordWrapWidth: 196,
-                maxLines: 2,
+                wordWrap: true,
+                wordWrapWidth: SIDEBAR_W - 24,
+                maxLines: 0,
                 textAlign: 'center',
-                lineHeight: 26,
-                textOverflow: 'ellipsis'
+                lineHeight: 28
               }
             },
             InfoPill: {
               x: 24,
-              y: 194,
-              w: 176,
-              h: 38,
+              y: EVENT_H - 58,
+              w: SIDEBAR_W - 48,
+              h: 42,
               rect: true,
               color: COLORS.BG_PANEL,
               Label: {
                 mount: 0.5,
-                x: 88,
-                y: 20,
+                x: (SIDEBAR_W - 48) / 2,
+                y: 22,
                 text: {
                   text: 'Info canal',
-                  fontSize: 16,
+                  fontSize: 19,
                   fontStyle: 'bold',
                   fontFace: TYPOGRAPHY.FONT_FAMILY,
                   textColor: COLORS.TEXT_GRAY
@@ -9529,9 +10660,9 @@ var APP_com_domain_app_ZappingStream = (function () {
           }
         },
         TrackBounds: {
-          x: 308,
+          x: TRACK_X,
           y: -8,
-          w: 1920 - 308 - SPACING.SAFE_X,
+          w: TRACK_BOUNDS_W,
           h: EVENT_H + 16,
           clipping: true,
           Slider: {
@@ -9574,7 +10705,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       this._item = data;
       const row = data.row,
         toggleInfo = data.toggleInfo;
-      const logoSrc = row.channel.ChannelImgUrl ? getOptimizedImageUrl(row.channel.ChannelImgUrl, 84, '', 65) : '';
+      const logoSrc = row.channel.ChannelImgUrl ? getOptimizedImageUrl(row.channel.ChannelImgUrl, 108, '', 78) : '';
       if (logoSrc) {
         if (this._lastLogoSrc !== logoSrc) {
           this._lastLogoSrc = logoSrc;
@@ -9645,17 +10776,17 @@ var APP_com_domain_app_ZappingStream = (function () {
     _updateScroll() {
       if (!this._eventsData || this._eventsData.length === 0) return;
       const evIndex = Math.max(0, this._index - 1);
-      const trackW = 1920 - 308 - SPACING.SAFE_X;
+      const usableW = USABLE_TRACK_W;
       const totalW = this._eventsData.length * EVENT_STEP - 20;
       let targetX = 8;
-      if (this._index > 0 && totalW > trackW) {
+      if (this._index > 0 && totalW > usableW) {
         const rawX = -(evIndex * EVENT_STEP) + 8;
-        const minX = trackW - totalW - 8;
+        const minX = usableW - totalW + 8;
         targetX = Math.max(minX, Math.min(8, rawX));
       }
       this.tag('TrackBounds.Slider').x = targetX;
       const leftVisibleCoord = Math.max(0, -targetX);
-      const rightVisibleCoord = leftVisibleCoord + trackW;
+      const rightVisibleCoord = leftVisibleCoord + TRACK_BOUNDS_W;
       const startIdx = Math.max(0, Math.floor(leftVisibleCoord / EVENT_STEP) - 1);
       const endIdx = Math.min(this._eventsData.length - 1, Math.ceil(rightVisibleCoord / EVENT_STEP) + 1);
       this._eventsPool.forEach(ev => {
@@ -9709,9 +10840,9 @@ var APP_com_domain_app_ZappingStream = (function () {
         alpha: 1,
         DaysRailBounds: {
           x: SPACING.SAFE_X,
-          y: 14,
+          y: 10,
           w: 1920 - SPACING.SAFE_X * 2,
-          h: 62,
+          h: 66,
           clipping: true,
           Slider: {
             x: 0,
@@ -9726,7 +10857,7 @@ var APP_com_domain_app_ZappingStream = (function () {
           y: 460,
           text: {
             text: 'No hay transmisiones programadas para este día.',
-            fontSize: 30,
+            fontSize: 32,
             fontFace: TYPOGRAPHY.FONT_FAMILY,
             textColor: COLORS.TEXT_GRAY
           }
@@ -9735,7 +10866,7 @@ var APP_com_domain_app_ZappingStream = (function () {
           x: 0,
           y: 88,
           w: 1920,
-          h: 840,
+          h: 844,
           clipping: true,
           Slider: {
             x: 0,
@@ -9747,26 +10878,39 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
     _construct() {
       this._focusY = 0;
-      this._dayIndex = 7;
+      this._dayIndex = TODAY_DAY_INDEX;
       this._rowsComponents = null;
       this._rowsData = [];
       this._validationSeq = 0;
       this._isValidatingDay = false;
+      this._rebuildDaysList(true);
+    }
+    _rebuildDaysList() {
+      let resetSelection = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : false;
       this._today = new Date();
       this._today.setHours(0, 0, 0, 0);
-      this._selectedDate = new Date(this._today);
       this._days = [];
-      for (let i = -7; i <= 7; i++) {
+      for (let i = -DAYS_PAST; i <= DAYS_FUTURE; i++) {
         const d = new Date(this._today);
         d.setDate(this._today.getDate() + i);
         d.setHours(0, 0, 0, 0);
         this._days.push(d);
-        if (d.getTime() === this._today.getTime()) {
-          this._dayIndex = i + 7;
+      }
+      if (resetSelection || !this._selectedDate) {
+        this._selectedDate = new Date(this._today);
+        this._dayIndex = TODAY_DAY_INDEX;
+      } else {
+        const foundIdx = this._days.findIndex(d => isSameLocalDay(d, this._selectedDate));
+        if (foundIdx !== -1) {
+          this._dayIndex = foundIdx;
+          this._selectedDate = new Date(this._days[foundIdx]);
+        } else {
+          this._selectedDate = new Date(this._today);
+          this._dayIndex = TODAY_DAY_INDEX;
         }
       }
     }
-    _init() {
+    _renderDayButtons() {
       const daysItems = this._days.map((d, i) => {
         let label = d.toLocaleDateString('es-AR', {
           weekday: 'short',
@@ -9788,6 +10932,19 @@ var APP_com_domain_app_ZappingStream = (function () {
       this.tag('DaysRailBounds.Slider.Items').children = daysItems;
       this._dayButtons = this.tag('DaysRailBounds.Slider.Items').children;
       this._centerDaySlider();
+    }
+    _ensureDaysCurrent() {
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      if (!this._today || now.getTime() !== this._today.getTime()) {
+        this._rebuildDaysList(true);
+        if (this._dayButtons) {
+          this._renderDayButtons();
+        }
+      }
+    }
+    _init() {
+      this._renderDayButtons();
     }
     _centerDaySlider() {
       const railW = 1920 - SPACING.SAFE_X * 2;
@@ -9823,10 +10980,10 @@ var APP_com_domain_app_ZappingStream = (function () {
       if (hasOnDay(this._today)) {
         return {
           date: new Date(this._today),
-          dayIdx: 7
+          dayIdx: TODAY_DAY_INDEX
         };
       }
-      for (let idx = 6; idx >= 0; idx--) {
+      for (let idx = TODAY_DAY_INDEX - 1; idx >= 0; idx--) {
         if (hasOnDay(this._days[idx])) {
           return {
             date: new Date(this._days[idx]),
@@ -9834,7 +10991,7 @@ var APP_com_domain_app_ZappingStream = (function () {
           };
         }
       }
-      for (let idx = 8; idx < this._days.length; idx++) {
+      for (let idx = TODAY_DAY_INDEX + 1; idx < this._days.length; idx++) {
         if (hasOnDay(this._days[idx])) {
           return {
             date: new Date(this._days[idx]),
@@ -9844,17 +11001,23 @@ var APP_com_domain_app_ZappingStream = (function () {
       }
       return {
         date: new Date(this._today),
-        dayIdx: 7
+        dayIdx: TODAY_DAY_INDEX
       };
     }
     set config(data) {
+      this._ensureDaysCurrent();
       this._channels = data.channels || [];
       this._navigateYouTube = data.navigateYouTube;
       this._toggleInfo = data.toggleInfo;
       this._abrirCanal = data.abrirCanal;
       this._abrirCanalOnStreams = data.abrirCanalOnStreams;
       this._abrirCanalOnDemand = data.abrirCanalOnDemand;
-      if (data.autoFocusBestDay) {
+      if (data.resetToToday) {
+        this._selectedDate = new Date(this._today);
+        this._dayIndex = TODAY_DAY_INDEX;
+        this._focusY = 0;
+        this._centerDaySlider();
+      } else if (data.autoFocusBestDay) {
         const best = this._pickBestDayForChannels(this._channels);
         if (best) {
           this._selectedDate = best.date;
@@ -10026,7 +11189,7 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
     _updateScrollVertical() {
       const rowIndex = Math.max(0, this._focusY - 1);
-      const viewportH = 840;
+      const viewportH = 844;
       const totalH = this._rowsData.length * ROW_STRIDE - 22;
       let targetY = 4;
       if (this._focusY > 0 && totalH > viewportH) {
@@ -10326,8 +11489,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       const _this$_item2 = this._item,
         channel = _this$_item2.channel,
         isLiveGroup = _this$_item2.isLiveGroup,
-        abrirCanal = _this$_item2.abrirCanal,
-        abrirCanalOnStreams = _this$_item2.abrirCanalOnStreams;
+        abrirCanal = _this$_item2.abrirCanal;
       if (isLiveGroup) {
         if (this._activeVideos && this._activeVideos.length > 1) {
           this.fireAncestors('$onSelectStream', {
@@ -10337,8 +11499,8 @@ var APP_com_domain_app_ZappingStream = (function () {
         } else if (abrirCanal) {
           abrirCanal(channel);
         }
-      } else if (abrirCanalOnStreams) {
-        abrirCanalOnStreams(channel);
+      } else if (channel) {
+        this.fireAncestors('$onOpenOnDemandModal', channel);
       }
       return true;
     }
@@ -11518,7 +12680,330 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
   }
 
-  class App$1 extends Lightning$1.Component {
+  class OnDemandModal extends Lightning$1.Component {
+    static _template() {
+      return {
+        w: 1920,
+        h: 1080,
+        rect: true,
+        color: 0xe008080c,
+        Content: {
+          mount: 0.5,
+          x: 960,
+          y: 540,
+          w: 1120,
+          h: 620,
+          rect: true,
+          color: COLORS.BG_DARK,
+          shader: {
+            type: Lightning$1.shaders.RoundedRectangle,
+            radius: BORDER_RADIUS.LARGE,
+            stroke: 2,
+            strokeColor: COLORS.BORDER_LIGHT
+          },
+          TopAccent: {
+            x: 0,
+            y: 0,
+            w: 1120,
+            h: 6,
+            rect: true,
+            color: COLORS.NETFLIX_RED
+          },
+          Avatar: {
+            x: 64,
+            y: 52,
+            w: 88,
+            h: 88,
+            alpha: 0,
+            shader: {
+              type: Lightning$1.shaders.RoundedRectangle,
+              radius: 44
+            }
+          },
+          Name: {
+            x: 172,
+            y: 54,
+            text: {
+              text: '',
+              fontSize: 38,
+              fontStyle: 'bold',
+              fontFace: TYPOGRAPHY.FONT_FAMILY,
+              textColor: COLORS.TEXT_WHITE,
+              maxLines: 1,
+              wordWrapWidth: 528,
+              textOverflow: 'ellipsis'
+            }
+          },
+          Meta: {
+            x: 172,
+            y: 108,
+            text: {
+              text: '',
+              fontSize: 20,
+              fontStyle: 'bold',
+              fontFace: TYPOGRAPHY.FONT_FAMILY,
+              textColor: COLORS.NETFLIX_RED,
+              maxLines: 1,
+              wordWrapWidth: 528,
+              textOverflow: 'ellipsis'
+            }
+          },
+          Description: {
+            x: 64,
+            y: 168,
+            text: {
+              text: '',
+              fontSize: 22,
+              fontFace: TYPOGRAPHY.FONT_FAMILY,
+              textColor: COLORS.TEXT_LIGHT,
+              wordWrapWidth: 636,
+              maxLines: 5,
+              lineHeight: 32,
+              textOverflow: 'ellipsis'
+            }
+          },
+          MobileHintBox: {
+            x: 64,
+            y: 360,
+            w: 636,
+            h: 96,
+            rect: true,
+            color: COLORS.BG_PANEL,
+            shader: {
+              type: Lightning$1.shaders.RoundedRectangle,
+              radius: BORDER_RADIUS.MEDIUM
+            },
+            HintText: {
+              x: 22,
+              mountY: 0.5,
+              y: 48,
+              text: {
+                text: '📱 Escaneá el código QR con la cámara de tu celular para abrir el canal directo en la app de YouTube.',
+                fontSize: 20,
+                fontFace: TYPOGRAPHY.FONT_FAMILY,
+                textColor: COLORS.TEXT_LIGHT,
+                wordWrapWidth: 592,
+                lineHeight: 28
+              }
+            }
+          },
+          QrCard: {
+            x: 740,
+            y: 52,
+            w: 316,
+            h: 404,
+            rect: true,
+            color: COLORS.BG_PANEL,
+            shader: {
+              type: Lightning$1.shaders.RoundedRectangle,
+              radius: BORDER_RADIUS.LARGE
+            },
+            QrImage: {
+              x: 32,
+              y: 22,
+              w: 252,
+              h: 252
+            },
+            QrTitle: {
+              mountX: 0.5,
+              x: 158,
+              y: 292,
+              text: {
+                text: 'Abrir canal en YouTube',
+                fontSize: 21,
+                fontStyle: 'bold',
+                fontFace: TYPOGRAPHY.FONT_FAMILY,
+                textColor: COLORS.TEXT_WHITE
+              }
+            },
+            QrSub: {
+              mountX: 0.5,
+              x: 158,
+              y: 324,
+              text: {
+                text: 'Apuntá con la cámara del celu',
+                fontSize: 17,
+                fontFace: TYPOGRAPHY.FONT_FAMILY,
+                textColor: COLORS.TEXT_GRAY
+              }
+            },
+            QrUrl: {
+              mountX: 0.5,
+              x: 158,
+              y: 358,
+              text: {
+                text: '',
+                fontSize: 17,
+                fontStyle: 'bold',
+                fontFace: TYPOGRAPHY.FONT_FAMILY,
+                textColor: COLORS.ACCENT_BLUE,
+                maxLines: 1,
+                wordWrapWidth: 288,
+                textOverflow: 'ellipsis'
+              }
+            }
+          },
+          Actions: {
+            y: 512,
+            TransmissionsBtn: {
+              x: 204,
+              w: 428,
+              h: 58,
+              rect: true,
+              color: COLORS.FOCUS_WHITE,
+              shader: {
+                type: Lightning$1.shaders.RoundedRectangle,
+                radius: BORDER_RADIUS.MEDIUM
+              },
+              Label: {
+                mount: 0.5,
+                x: 214,
+                y: 30,
+                text: {
+                  text: '📅  Ver transmisiones recientes',
+                  fontSize: 22,
+                  fontStyle: 'bold',
+                  fontFace: TYPOGRAPHY.FONT_FAMILY,
+                  textColor: COLORS.BG_BLACK
+                }
+              }
+            },
+            CloseBtn: {
+              x: 656,
+              w: 260,
+              h: 58,
+              rect: true,
+              color: COLORS.BG_PANEL,
+              shader: {
+                type: Lightning$1.shaders.RoundedRectangle,
+                radius: BORDER_RADIUS.MEDIUM
+              },
+              Label: {
+                mount: 0.5,
+                x: 130,
+                y: 30,
+                text: {
+                  text: 'Volver',
+                  fontSize: 22,
+                  fontStyle: 'bold',
+                  fontFace: TYPOGRAPHY.FONT_FAMILY,
+                  textColor: COLORS.TEXT_WHITE
+                }
+              }
+            }
+          }
+        }
+      };
+    }
+    _construct() {
+      this._btnIndex = 0; // 0 = Ver transmisiones recientes, 1 = Volver
+      this._channel = null;
+      this._onViewTransmissions = null;
+      this._onClose = null;
+    }
+    _init() {
+      this.tag('Content.Avatar').on('txLoaded', () => {
+        this.tag('Content.Avatar').alpha = 1;
+      });
+      this.tag('Content.Avatar').on('txError', () => {
+        this.tag('Content.Avatar').alpha = 0;
+      });
+    }
+    set config(data) {
+      if (!data || !data.channel) return;
+      this._channel = data.channel;
+      this._onViewTransmissions = data.onViewTransmissions;
+      this._onClose = data.onClose;
+      this._btnIndex = 0;
+      const ch = data.channel;
+      const avatarSrc = ch.ChannelImgUrl ? getOptimizedImageUrl(ch.ChannelImgUrl, 160, '', 78) : '';
+      if (avatarSrc) {
+        this.tag('Content.Avatar').alpha = 0.001;
+        this.tag('Content.Avatar').src = avatarSrc;
+        this.tag('Content.Name').x = 172;
+        this.tag('Content.Meta').x = 172;
+        this.tag('Content.Name').text.wordWrapWidth = 528;
+        this.tag('Content.Meta').text.wordWrapWidth = 528;
+      } else {
+        this.tag('Content.Avatar').alpha = 0;
+        this.tag('Content.Name').x = 64;
+        this.tag('Content.Meta').x = 64;
+        this.tag('Content.Name').text.wordWrapWidth = 636;
+        this.tag('Content.Meta').text.wordWrapWidth = 636;
+      }
+      this.tag('Content.Name').text.text = ch.ChannelName || '';
+      const metaParts = ['ON DEMAND'];
+      if (ch.ChannelCity) {
+        metaParts.push(data.provinceName && data.provinceName !== ch.ChannelCity ? "\uD83D\uDCCD ".concat(ch.ChannelCity, ", ").concat(data.provinceName) : "\uD83D\uDCCD ".concat(ch.ChannelCity));
+      }
+      const upcomingCount = ch.Upcoming ? Object.keys(ch.Upcoming).length : 0;
+      if (upcomingCount > 0) {
+        metaParts.push("".concat(upcomingCount, " pr\xF3ximas"));
+      }
+      this.tag('Content.Meta').text.text = metaParts.join('   •   ');
+      this.tag('Content.Description').text.text = ch.ChannelDescription || 'Este canal no está en vivo en este momento. Podés ver sus emisiones recientes en Transmisiones o escanear el código QR para ir a su canal de YouTube en el celular.';
+      const ytUrl = getYoutubeChannelUrl(ch);
+      this.tag('Content.QrCard.QrImage').texture = createQrCanvasTexture(Lightning$1, ytUrl, 252);
+      this.tag('Content.QrCard.QrUrl').text.text = formatYoutubeDisplayUrl(ytUrl);
+      this._updateButtonsVisual();
+    }
+    _updateButtonsVisual() {
+      const primaryFocused = this._btnIndex === 0;
+      const closeFocused = this._btnIndex === 1;
+      this.tag('Content.Actions.TransmissionsBtn').patch({
+        color: primaryFocused ? COLORS.FOCUS_WHITE : COLORS.NETFLIX_RED,
+        Label: {
+          text: {
+            textColor: primaryFocused ? COLORS.BG_BLACK : COLORS.TEXT_WHITE
+          }
+        }
+      });
+      this.tag('Content.Actions.CloseBtn').patch({
+        color: closeFocused ? COLORS.FOCUS_WHITE : COLORS.BG_PANEL,
+        Label: {
+          text: {
+            textColor: closeFocused ? COLORS.BG_BLACK : COLORS.TEXT_WHITE
+          }
+        }
+      });
+    }
+    _handleLeft() {
+      if (this._btnIndex === 1) {
+        this._btnIndex = 0;
+        this._updateButtonsVisual();
+      }
+      return true;
+    }
+    _handleRight() {
+      if (this._btnIndex === 0) {
+        this._btnIndex = 1;
+        this._updateButtonsVisual();
+      }
+      return true;
+    }
+    _handleEnter() {
+      if (this._btnIndex === 0 && this._channel && this._onViewTransmissions) {
+        const targetChannel = this._channel;
+        const openFn = this._onViewTransmissions;
+        openFn(targetChannel);
+        return true;
+      }
+      if (this._onClose) this._onClose();
+      return true;
+    }
+    _handleBack() {
+      if (this._onClose) this._onClose();
+      return true;
+    }
+    _focus() {
+      this._updateButtonsVisual();
+    }
+    _getFocused() {
+      return this;
+    }
+  }
+
+  class App extends Lightning$1.Component {
     static getFonts() {
       return [{
         family: 'Regular',
@@ -11666,6 +13151,12 @@ var APP_com_domain_app_ZappingStream = (function () {
             alpha: 0,
             visible: false,
             zIndex: 37
+          },
+          OnDemand: {
+            type: OnDemandModal,
+            alpha: 0,
+            visible: false,
+            zIndex: 38
           }
         }
       };
@@ -11688,6 +13179,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       this._cameFromChannelJump = false;
       this._savedSearchBeforeJump = '';
       this._pendingGridAutoDay = false;
+      this._pendingResetGridToday = false;
       this._focusedSection = 'header'; // 'header' | 'content' | 'modal' | 'player' | 'search' | 'select'
       this._contentRowIndex = 0; // 0 = En Vivo Ahora, 1 = Canales On Demand
       this._lastBackTs = 0;
@@ -11935,9 +13427,37 @@ var APP_com_domain_app_ZappingStream = (function () {
       this.tag('Overlays.Info').modalData = channelObj ? {
         channel: channelObj,
         provinceName,
+        hideTransmissionsAction: this._viewMode === 'grid',
         onPlayChannel: ch => this._playChannel(ch)
       } : null;
       this._refocus();
+    }
+    $onOpenOnDemandModal(channel) {
+      if (!channel) return;
+      stopVideoPreview();
+      this._previousFocus = this._focusedSection;
+      this._focusedSection = 'onDemand';
+      const provinceName = channel.ChannelCity ? this._cityProvinceMap[channel.ChannelCity] || '' : '';
+      this.tag('Overlays.OnDemand').visible = true;
+      this.tag('Overlays.OnDemand').alpha = 1;
+      this.tag('Overlays.OnDemand').config = {
+        channel,
+        provinceName,
+        onViewTransmissions: ch => {
+          this.tag('Overlays.OnDemand').alpha = 0;
+          this.tag('Overlays.OnDemand').visible = false;
+          this._openChannelTransmissions(ch);
+        },
+        onClose: () => this.$closeOnDemandModal()
+      };
+      this._refocus();
+    }
+    $closeOnDemandModal() {
+      this.tag('Overlays.OnDemand').alpha = 0;
+      this.tag('Overlays.OnDemand').visible = false;
+      this._focusedSection = this._previousFocus === 'content' && this._channels.length > 0 ? 'content' : 'header';
+      this._refocus();
+      this._checkPendingRefreshOnHome();
     }
     _syncRailsScroll() {
       const liveRow = this.tag('Main.Content.CardsSection.RailsViewport.RailsSlider.CardsLive');
@@ -11985,12 +13505,15 @@ var APP_com_domain_app_ZappingStream = (function () {
           cardsSection.alpha = 0;
           cardsSection.visible = false;
           const autoFocusBestDay = this._pendingGridAutoDay;
+          const resetToToday = this._pendingResetGridToday;
           this._pendingGridAutoDay = false;
+          this._pendingResetGridToday = false;
           gridComp.visible = true;
           gridComp.alpha = 1;
           gridComp.config = {
             channels: this._channels,
             autoFocusBestDay,
+            resetToToday,
             ...sharedCallbacks
           };
         } else {
@@ -12050,9 +13573,10 @@ var APP_com_domain_app_ZappingStream = (function () {
         callbacks: {
           onViewModeChange: mode => {
             stopVideoPreview();
-            if (mode === 'cards' && this._cameFromChannelJump) {
+            if (this._cameFromChannelJump) {
               this._cameFromChannelJump = false;
               this._searchText = this._savedSearchBeforeJump || '';
+              this._pendingResetGridToday = true;
               this._filterChannelsArray();
             }
             this._viewMode = mode;
@@ -12327,6 +13851,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       if (this._focusedSection === 'search') return this.tag('Overlays.Search');
       if (this._focusedSection === 'select') return this.tag('Overlays.Select');
       if (this._focusedSection === 'streamPicker') return this.tag('Overlays.StreamPicker');
+      if (this._focusedSection === 'onDemand') return this.tag('Overlays.OnDemand');
       if (this._focusedSection === 'modal') return this.tag('Overlays.Info');
       if (this._focusedSection === 'player') return this.tag('Overlays.Player');
       if (this._focusedSection === 'header') return this.tag('Main.Header');
@@ -12357,6 +13882,7 @@ var APP_com_domain_app_ZappingStream = (function () {
       if (this._cameFromChannelJump && this._viewMode === 'grid') {
         this._cameFromChannelJump = false;
         this._searchText = this._savedSearchBeforeJump || '';
+        this._pendingResetGridToday = true;
         this._viewMode = 'cards';
         this._contentRowIndex = typeof this._savedRowBeforeJump === 'number' ? this._savedRowBeforeJump : 1;
         this._focusedSection = 'content';
@@ -12375,29 +13901,96 @@ var APP_com_domain_app_ZappingStream = (function () {
     }
   }
 
-  function index$1 () {
+  function index () {
     let appSettings = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
     let platformSettings = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
     let appData = arguments.length > 2 ? arguments[2] : undefined;
-    // Ocultar etiqueta celeste de APP y SDK (Inspector de Lightning)
     appSettings.debug = false;
     appSettings.showVersion = false;
     platformSettings.inspector = false;
 
-    // --- AJUSTE UNIVERSAL PARA CUALQUIER SMART TV ---
-    // Inyectamos CSS global para garantizar que el canvas de Lightning
-    // se adapte siempre al 100% de la pantalla sin importar el SO 
-    // (WebOS, Tizen, Android TV, Roku, etc.) y sin usar setTimeouts.
-    const style = document.createElement('style');
-    style.innerHTML = "\n    html, body {\n      margin: 0; padding: 0;\n      width: 100%; height: 100%;\n      overflow: hidden; background-color: #000;\n    }\n    canvas {\n      width: 100% !important; height: 100% !important;\n      position: absolute !important; top: 0; left: 0;\n      z-index: 1 !important;\n    }\n  ";
-    document.head.appendChild(style);
+    // 1. Detectar soporte real de WebGL en el TV Box / Smart TV:
+    // En muchos TV Box (Mali-400/450, Rockchip, Allwinner) window.WebGLRenderingContext existe,
+    // pero getContext('webgl') devuelve null y Lightning lanza Error fatal dejando pantalla negra.
+    // Si falla WebGL, activamos automáticamente el motor Canvas2D integrado de Lightning.
+    appSettings.stage = appSettings.stage || {};
+    let webglAvailable = false;
+    try {
+      const probeCanvas = document.createElement('canvas');
+      const glOpts = {
+        alpha: true,
+        antialias: false,
+        premultipliedAlpha: true,
+        stencil: true,
+        preserveDrawingBuffer: false
+      };
+      const gl = probeCanvas.getContext('webgl', glOpts) || probeCanvas.getContext('experimental-webgl', glOpts) || probeCanvas.getContext('webgl2', glOpts);
+      webglAvailable = Boolean(gl);
+    } catch (err) {
+      webglAvailable = false;
+    }
+    if (!webglAvailable) {
+      appSettings.stage.canvas2d = true;
+      appSettings.stage.w = 1280;
+      appSettings.stage.h = 720;
+      appSettings.stage.precision = 1280 / 1920;
+    } else {
+      // Forzar renderizado nativo Full HD 1920x1080 (precision: 1):
+      // En Android TV 1080p (densidad 240dpi / dpr 1.5), window.innerHeight vale 720 CSS px
+      // (720 * 1.5 = 1080 físicos) y Lightning SDK bajaba erróneamente el canvas a 720p.
+      appSettings.stage.w = 1920;
+      appSettings.stage.h = 1080;
+      appSettings.stage.precision = 1;
+      platformSettings.width = 1920;
+      platformSettings.height = 1080;
+    }
 
-    // --- PUENTE CENTRALIZADO: BOTÓN ATRÁS ---
-    // Esta función emite el evento que tu App.js SÍ está esperando escuchar
+    // 2. Cargador de fuentes a prueba de fallos para Web + Smart TV + Android TV (7 a 14):
+    // - Carga Roboto-Regular.ttf antes de dibujar el canvas (evita que en Windows/Web salga Times New Roman).
+    // - Si Android 7-11 WebView rechaza url(.ttf) por MIME null, carga el binario por ArrayBuffer.
+    // - Jamás rechaza la promesa (con timeout de seguridad), evitando cualquier pantalla negra.
+    platformSettings.fontLoader = (fonts, store) => {
+      if (!Array.isArray(fonts) || fonts.length === 0 || typeof window.FontFace !== 'function') {
+        return Promise.resolve();
+      }
+      const registerLoadedFace = face => {
+        if (face && document.fonts && typeof document.fonts.add === 'function') {
+          if (Array.isArray(store)) store.push(face);
+          document.fonts.add(face);
+        }
+      };
+      const loadSingleFont = fontDef => {
+        const _ref = fontDef || {},
+          family = _ref.family,
+          url = _ref.url,
+          descriptors = _ref.descriptors;
+        if (!family || !url) return Promise.resolve();
+        const tryUrlLoad = () => {
+          const face = new window.FontFace(family, "url(".concat(url, ")"), descriptors || {});
+          return face.load().then(loaded => {
+            registerLoadedFace(loaded || face);
+          });
+        };
+        const tryBinaryFallback = () => {
+          if (typeof window.fetch !== 'function') return Promise.resolve();
+          return window.fetch(url).then(res => res && res.ok ? res.arrayBuffer() : Promise.reject(new Error('HTTP'))).then(buf => {
+            const face = new window.FontFace(family, buf, descriptors || {});
+            return face.load().then(loaded => {
+              registerLoadedFace(loaded || face);
+            });
+          }).catch(() => {});
+        };
+        return tryUrlLoad().catch(() => tryBinaryFallback());
+      };
+      const allLoads = Promise.all(fonts.map(f => loadSingleFont(f))).catch(() => {});
+      const safetyTimeout = new Promise(resolve => setTimeout(resolve, 2500));
+      return Promise.race([allLoads, safetyTimeout]);
+    };
+    const style = document.createElement('style');
+    style.innerHTML = "\n    html, body {\n      margin: 0; padding: 0;\n      width: 100%; height: 100%;\n      overflow: hidden; background-color: #141414;\n      font-family: 'Regular', Roboto, Arial, sans-serif;\n    }\n    canvas {\n      width: 100% !important; height: 100% !important;\n      position: absolute !important; top: 0; left: 0;\n      z-index: 1 !important;\n    }\n  ";
+    document.head.appendChild(style);
     const fireGoBack = () => {
       window.dispatchEvent(new CustomEvent('appGoBack'));
-
-      // Por las dudas, también disparamos el escape tradicional para Lightning
       const escEvent = new KeyboardEvent('keydown', {
         key: 'Escape',
         code: 'Escape',
@@ -12409,19 +14002,16 @@ var APP_com_domain_app_ZappingStream = (function () {
       window.dispatchEvent(escEvent);
     };
 
-    // 1. TRAMPA CAPACITOR (ANDROID TV) - ¡El que evita que la app se cierre nativamente!
+    // 1. TRAMPA CAPACITOR (ANDROID TV / TV BOX)
     if (window.Capacitor && window.Capacitor.isNativePlatform()) {
-      // Usamos import dinámico para no romper Rollup/Lightning (evita el error app$1 is not defined)
-      // Esto inicializa el plugin correctamente y secuestra el botón Atrás de Android OS.
-      Promise.resolve().then(function () { return index; }).then(_ref => {
-        let CapApp = _ref.App;
-        CapApp.addListener('backButton', () => fireGoBack());
-      }).catch(err => console.error('Error cargando Capacitor App', err));
+      try {
+        App$1.addListener('backButton', () => fireGoBack());
+      } catch (err) {
+        // Ignorar si el plugin no está disponible
+      }
     }
 
     // 2. TRAMPAS PARA SMART TV (SAMSUNG / LG / ETC)
-    // Usamos la fase de captura (true) para interceptar el botón Atrás ANTES 
-    // de que el iframe de YouTube se lo trague cuando tiene el foco.
     window.addEventListener('keydown', e => {
       if (e.keyCode === 10009 || e.keyCode === 461 || e.key === 'BrowserBack') {
         e.preventDefault();
@@ -12438,673 +14028,32 @@ var APP_com_domain_app_ZappingStream = (function () {
       }, true);
     }
 
-    // --- TRAMPA UNIVERSAL PARA EL BOTÓN ATRÁS (HISTORY API) ---
-    window.history.pushState({
-      noBackExitsApp: true
-    }, '');
-    window.addEventListener('popstate', () => {
+    // 3. TRAMPA UNIVERSAL PARA EL BOTÓN ATRÁS (HISTORY API)
+    try {
       window.history.pushState({
         noBackExitsApp: true
       }, '');
-      fireGoBack();
-    });
-    return Launch(App$1, appSettings, platformSettings, appData);
-  }
-
-  /*! Capacitor: https://capacitorjs.com/ - MIT License */
-  var ExceptionCode;
-  (function (ExceptionCode) {
-    /**
-     * API is not implemented.
-     *
-     * This usually means the API can't be used because it is not implemented for
-     * the current platform.
-     */
-    ExceptionCode["Unimplemented"] = "UNIMPLEMENTED";
-    /**
-     * API is not available.
-     *
-     * This means the API can't be used right now because:
-     *   - it is currently missing a prerequisite, such as network connectivity
-     *   - it requires a particular platform or browser version
-     */
-    ExceptionCode["Unavailable"] = "UNAVAILABLE";
-  })(ExceptionCode || (ExceptionCode = {}));
-  class CapacitorException extends Error {
-    constructor(message, code, data) {
-      super(message);
-      this.message = message;
-      this.code = code;
-      this.data = data;
-    }
-  }
-  const getPlatformId = win => {
-    var _a, _b;
-    if (win === null || win === void 0 ? void 0 : win.androidBridge) {
-      return 'android';
-    } else if ((_b = (_a = win === null || win === void 0 ? void 0 : win.webkit) === null || _a === void 0 ? void 0 : _a.messageHandlers) === null || _b === void 0 ? void 0 : _b.bridge) {
-      return 'ios';
-    } else {
-      return 'web';
-    }
-  };
-  const createCapacitor = win => {
-    const capCustomPlatform = win.CapacitorCustomPlatform || null;
-    const cap = win.Capacitor || {};
-    const Plugins = cap.Plugins = cap.Plugins || {};
-    const getPlatform = () => {
-      return capCustomPlatform !== null ? capCustomPlatform.name : getPlatformId(win);
-    };
-    const isNativePlatform = () => getPlatform() !== 'web';
-    const isPluginAvailable = pluginName => {
-      const plugin = registeredPlugins.get(pluginName);
-      if (plugin === null || plugin === void 0 ? void 0 : plugin.platforms.has(getPlatform())) {
-        // JS implementation available for the current platform.
-        return true;
-      }
-      if (getPluginHeader(pluginName)) {
-        // Native implementation available.
-        return true;
-      }
-      return false;
-    };
-    const getPluginHeader = pluginName => {
-      var _a;
-      return (_a = cap.PluginHeaders) === null || _a === void 0 ? void 0 : _a.find(h => h.name === pluginName);
-    };
-    const handleError = err => win.console.error(err);
-    const registeredPlugins = new Map();
-    const registerPlugin = function (pluginName) {
-      let jsImplementations = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-      const registeredPlugin = registeredPlugins.get(pluginName);
-      if (registeredPlugin) {
-        console.warn("Capacitor plugin \"".concat(pluginName, "\" already registered. Cannot register plugins twice."));
-        return registeredPlugin.proxy;
-      }
-      const platform = getPlatform();
-      const pluginHeader = getPluginHeader(pluginName);
-      let jsImplementation;
-      const loadPluginImplementation = async () => {
-        if (!jsImplementation && platform in jsImplementations) {
-          jsImplementation = typeof jsImplementations[platform] === 'function' ? jsImplementation = await jsImplementations[platform]() : jsImplementation = jsImplementations[platform];
-        } else if (capCustomPlatform !== null && !jsImplementation && 'web' in jsImplementations) {
-          jsImplementation = typeof jsImplementations['web'] === 'function' ? jsImplementation = await jsImplementations['web']() : jsImplementation = jsImplementations['web'];
+      window.addEventListener('popstate', () => {
+        try {
+          window.history.pushState({
+            noBackExitsApp: true
+          }, '');
+        } catch (err) {
+          // Ignorar
         }
-        return jsImplementation;
-      };
-      const createPluginMethod = (impl, prop) => {
-        var _a, _b;
-        if (pluginHeader) {
-          const methodHeader = pluginHeader === null || pluginHeader === void 0 ? void 0 : pluginHeader.methods.find(m => prop === m.name);
-          if (methodHeader) {
-            if (methodHeader.rtype === 'promise') {
-              return options => cap.nativePromise(pluginName, prop.toString(), options);
-            } else {
-              return (options, callback) => cap.nativeCallback(pluginName, prop.toString(), options, callback);
-            }
-          } else if (impl) {
-            return (_a = impl[prop]) === null || _a === void 0 ? void 0 : _a.bind(impl);
-          }
-        } else if (impl) {
-          return (_b = impl[prop]) === null || _b === void 0 ? void 0 : _b.bind(impl);
-        } else {
-          throw new CapacitorException("\"".concat(pluginName, "\" plugin is not implemented on ").concat(platform), ExceptionCode.Unimplemented);
-        }
-      };
-      const createPluginMethodWrapper = prop => {
-        let remove;
-        const wrapper = function () {
-          for (var _len = arguments.length, args = new Array(_len), _key = 0; _key < _len; _key++) {
-            args[_key] = arguments[_key];
-          }
-          const p = loadPluginImplementation().then(impl => {
-            const fn = createPluginMethod(impl, prop);
-            if (fn) {
-              const p = fn(...args);
-              remove = p === null || p === void 0 ? void 0 : p.remove;
-              return p;
-            } else {
-              throw new CapacitorException("\"".concat(pluginName, ".").concat(prop, "()\" is not implemented on ").concat(platform), ExceptionCode.Unimplemented);
-            }
-          });
-          if (prop === 'addListener') {
-            p.remove = async () => remove();
-          }
-          return p;
-        };
-        // Some flair ✨
-        wrapper.toString = () => "".concat(prop.toString(), "() { [capacitor code] }");
-        Object.defineProperty(wrapper, 'name', {
-          value: prop,
-          writable: false,
-          configurable: false
-        });
-        return wrapper;
-      };
-      const addListener = createPluginMethodWrapper('addListener');
-      const removeListener = createPluginMethodWrapper('removeListener');
-      const addListenerNative = (eventName, callback) => {
-        const call = addListener({
-          eventName
-        }, callback);
-        const remove = async () => {
-          const callbackId = await call;
-          removeListener({
-            eventName,
-            callbackId
-          }, callback);
-        };
-        const p = new Promise(resolve => call.then(() => resolve({
-          remove
-        })));
-        p.remove = async () => {
-          console.warn("Using addListener() without 'await' is deprecated.");
-          await remove();
-        };
-        return p;
-      };
-      const proxy = new Proxy({}, {
-        get(_, prop) {
-          switch (prop) {
-            // https://github.com/facebook/react/issues/20030
-            case '$$typeof':
-              return undefined;
-            case 'toJSON':
-              return () => ({});
-            case 'addListener':
-              return pluginHeader ? addListenerNative : addListener;
-            case 'removeListener':
-              return removeListener;
-            default:
-              return createPluginMethodWrapper(prop);
-          }
-        }
+        fireGoBack();
       });
-      Plugins[pluginName] = proxy;
-      registeredPlugins.set(pluginName, {
-        name: pluginName,
-        proxy,
-        platforms: new Set([...Object.keys(jsImplementations), ...(pluginHeader ? [platform] : [])])
-      });
-      return proxy;
-    };
-    // Add in convertFileSrc for web, it will already be available in native context
-    if (!cap.convertFileSrc) {
-      cap.convertFileSrc = filePath => filePath;
+    } catch (err) {
+      // Ignorar en entornos file:// restringidos
     }
-    cap.getPlatform = getPlatform;
-    cap.handleError = handleError;
-    cap.isNativePlatform = isNativePlatform;
-    cap.isPluginAvailable = isPluginAvailable;
-    cap.registerPlugin = registerPlugin;
-    cap.Exception = CapacitorException;
-    cap.DEBUG = !!cap.DEBUG;
-    cap.isLoggingEnabled = !!cap.isLoggingEnabled;
-    return cap;
-  };
-  const initCapacitorGlobal = win => win.Capacitor = createCapacitor(win);
-  const Capacitor = /*#__PURE__*/initCapacitorGlobal(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : typeof window !== 'undefined' ? window : typeof global !== 'undefined' ? global : {});
-  const registerPlugin = Capacitor.registerPlugin;
-
-  /**
-   * Base class web plugins should extend.
-   */
-  class WebPlugin {
-    constructor() {
-      this.listeners = {};
-      this.retainedEventArguments = {};
-      this.windowListeners = {};
+    const appInstance = Launch(App, appSettings, platformSettings, appData);
+    window.__ZAPPING_BOOTED__ = true;
+    const bootDiag = document.getElementById('zapping-boot-diag');
+    if (bootDiag && bootDiag.parentNode) {
+      bootDiag.parentNode.removeChild(bootDiag);
     }
-    addListener(eventName, listenerFunc) {
-      let firstListener = false;
-      const listeners = this.listeners[eventName];
-      if (!listeners) {
-        this.listeners[eventName] = [];
-        firstListener = true;
-      }
-      this.listeners[eventName].push(listenerFunc);
-      // If we haven't added a window listener for this event and it requires one,
-      // go ahead and add it
-      const windowListener = this.windowListeners[eventName];
-      if (windowListener && !windowListener.registered) {
-        this.addWindowListener(windowListener);
-      }
-      if (firstListener) {
-        this.sendRetainedArgumentsForEvent(eventName);
-      }
-      const remove = async () => this.removeListener(eventName, listenerFunc);
-      const p = Promise.resolve({
-        remove
-      });
-      return p;
-    }
-    async removeAllListeners() {
-      this.listeners = {};
-      for (const listener in this.windowListeners) {
-        this.removeWindowListener(this.windowListeners[listener]);
-      }
-      this.windowListeners = {};
-    }
-    notifyListeners(eventName, data, retainUntilConsumed) {
-      const listeners = this.listeners[eventName];
-      if (!listeners) {
-        if (retainUntilConsumed) {
-          let args = this.retainedEventArguments[eventName];
-          if (!args) {
-            args = [];
-          }
-          args.push(data);
-          this.retainedEventArguments[eventName] = args;
-        }
-        return;
-      }
-      listeners.forEach(listener => listener(data));
-    }
-    hasListeners(eventName) {
-      var _a;
-      return !!((_a = this.listeners[eventName]) === null || _a === void 0 ? void 0 : _a.length);
-    }
-    registerWindowListener(windowEventName, pluginEventName) {
-      this.windowListeners[pluginEventName] = {
-        registered: false,
-        windowEventName,
-        pluginEventName,
-        handler: event => {
-          this.notifyListeners(pluginEventName, event);
-        }
-      };
-    }
-    unimplemented() {
-      let msg = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'not implemented';
-      return new Capacitor.Exception(msg, ExceptionCode.Unimplemented);
-    }
-    unavailable() {
-      let msg = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'not available';
-      return new Capacitor.Exception(msg, ExceptionCode.Unavailable);
-    }
-    async removeListener(eventName, listenerFunc) {
-      const listeners = this.listeners[eventName];
-      if (!listeners) {
-        return;
-      }
-      const index = listeners.indexOf(listenerFunc);
-      this.listeners[eventName].splice(index, 1);
-      // If there are no more listeners for this type of event,
-      // remove the window listener
-      if (!this.listeners[eventName].length) {
-        this.removeWindowListener(this.windowListeners[eventName]);
-      }
-    }
-    addWindowListener(handle) {
-      window.addEventListener(handle.windowEventName, handle.handler);
-      handle.registered = true;
-    }
-    removeWindowListener(handle) {
-      if (!handle) {
-        return;
-      }
-      window.removeEventListener(handle.windowEventName, handle.handler);
-      handle.registered = false;
-    }
-    sendRetainedArgumentsForEvent(eventName) {
-      const args = this.retainedEventArguments[eventName];
-      if (!args) {
-        return;
-      }
-      delete this.retainedEventArguments[eventName];
-      args.forEach(arg => {
-        this.notifyListeners(eventName, arg);
-      });
-    }
+    return appInstance;
   }
-  /******** END WEB VIEW PLUGIN ********/
-  /******** COOKIES PLUGIN ********/
-  /**
-   * Safely web encode a string value (inspired by js-cookie)
-   * @param str The string value to encode
-   */
-  const encode = str => encodeURIComponent(str).replace(/%(2[346B]|5E|60|7C)/g, decodeURIComponent).replace(/[()]/g, escape);
-  /**
-   * Safely web decode a string value (inspired by js-cookie)
-   * @param str The string value to decode
-   */
-  const decode = str => str.replace(/(%[\dA-F]{2})+/gi, decodeURIComponent);
-  class CapacitorCookiesPluginWeb extends WebPlugin {
-    async getCookies() {
-      const cookies = document.cookie;
-      const cookieMap = {};
-      cookies.split(';').forEach(cookie => {
-        if (cookie.length <= 0) return;
-        // Replace first "=" with CAP_COOKIE to prevent splitting on additional "="
-        let _cookie$replace$split = cookie.replace(/=/, 'CAP_COOKIE').split('CAP_COOKIE'),
-          _cookie$replace$split2 = _slicedToArray(_cookie$replace$split, 2),
-          key = _cookie$replace$split2[0],
-          value = _cookie$replace$split2[1];
-        key = decode(key).trim();
-        value = decode(value).trim();
-        cookieMap[key] = value;
-      });
-      return cookieMap;
-    }
-    async setCookie(options) {
-      try {
-        // Safely Encoded Key/Value
-        const encodedKey = encode(options.key);
-        const encodedValue = encode(options.value);
-        // Clean & sanitize options
-        const expires = options.expires ? "; expires=".concat(options.expires.replace('expires=', '')) : '';
-        const path = (options.path || '/').replace('path=', ''); // Default is "path=/"
-        const domain = options.url != null && options.url.length > 0 ? "domain=".concat(options.url) : '';
-        document.cookie = "".concat(encodedKey, "=").concat(encodedValue || '').concat(expires, "; path=").concat(path, "; ").concat(domain, ";");
-      } catch (error) {
-        return Promise.reject(error);
-      }
-    }
-    async deleteCookie(options) {
-      try {
-        document.cookie = "".concat(options.key, "=; Max-Age=0");
-      } catch (error) {
-        return Promise.reject(error);
-      }
-    }
-    async clearCookies() {
-      try {
-        const cookies = document.cookie.split(';') || [];
-        for (const cookie of cookies) {
-          document.cookie = cookie.replace(/^ +/, '').replace(/=.*/, "=;expires=".concat(new Date().toUTCString(), ";path=/"));
-        }
-      } catch (error) {
-        return Promise.reject(error);
-      }
-    }
-    async clearAllCookies() {
-      try {
-        await this.clearCookies();
-      } catch (error) {
-        return Promise.reject(error);
-      }
-    }
-  }
-  registerPlugin('CapacitorCookies', {
-    web: () => new CapacitorCookiesPluginWeb()
-  });
-  // UTILITY FUNCTIONS
-  /**
-   * Read in a Blob value and return it as a base64 string
-   * @param blob The blob value to convert to a base64 string
-   */
-  const readBlobAsBase64 = async blob => new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const base64String = reader.result;
-      // remove prefix "data:application/pdf;base64,"
-      resolve(base64String.indexOf(',') >= 0 ? base64String.split(',')[1] : base64String);
-    };
-    reader.onerror = error => reject(error);
-    reader.readAsDataURL(blob);
-  });
-  /**
-   * Normalize an HttpHeaders map by lowercasing all of the values
-   * @param headers The HttpHeaders object to normalize
-   */
-  const normalizeHttpHeaders = function () {
-    let headers = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-    const originalKeys = Object.keys(headers);
-    const loweredKeys = Object.keys(headers).map(k => k.toLocaleLowerCase());
-    const normalized = loweredKeys.reduce((acc, key, index) => {
-      acc[key] = headers[originalKeys[index]];
-      return acc;
-    }, {});
-    return normalized;
-  };
-  /**
-   * Builds a string of url parameters that
-   * @param params A map of url parameters
-   * @param shouldEncode true if you should encodeURIComponent() the values (true by default)
-   */
-  const buildUrlParams = function (params) {
-    let shouldEncode = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : true;
-    if (!params) return null;
-    const output = Object.entries(params).reduce((accumulator, entry) => {
-      const _entry = _slicedToArray(entry, 2),
-        key = _entry[0],
-        value = _entry[1];
-      let encodedValue;
-      let item;
-      if (Array.isArray(value)) {
-        item = '';
-        value.forEach(str => {
-          encodedValue = shouldEncode ? encodeURIComponent(str) : str;
-          item += "".concat(key, "=").concat(encodedValue, "&");
-        });
-        // last character will always be "&" so slice it off
-        item.slice(0, -1);
-      } else {
-        encodedValue = shouldEncode ? encodeURIComponent(value) : value;
-        item = "".concat(key, "=").concat(encodedValue);
-      }
-      return "".concat(accumulator, "&").concat(item);
-    }, '');
-    // Remove initial "&" from the reduce
-    return output.substr(1);
-  };
-  /**
-   * Build the RequestInit object based on the options passed into the initial request
-   * @param options The Http plugin options
-   * @param extra Any extra RequestInit values
-   */
-  const buildRequestInit = function (options) {
-    let extra = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-    const output = Object.assign({
-      method: options.method || 'GET',
-      headers: options.headers
-    }, extra);
-    // Get the content-type
-    const headers = normalizeHttpHeaders(options.headers);
-    const type = headers['content-type'] || '';
-    // If body is already a string, then pass it through as-is.
-    if (typeof options.data === 'string') {
-      output.body = options.data;
-    }
-    // Build request initializers based off of content-type
-    else if (type.includes('application/x-www-form-urlencoded')) {
-      const params = new URLSearchParams();
-      for (const _ref of Object.entries(options.data || {})) {
-        var _ref2 = _slicedToArray(_ref, 2);
-        const key = _ref2[0];
-        const value = _ref2[1];
-        params.set(key, value);
-      }
-      output.body = params.toString();
-    } else if (type.includes('multipart/form-data') || options.data instanceof FormData) {
-      const form = new FormData();
-      if (options.data instanceof FormData) {
-        options.data.forEach((value, key) => {
-          form.append(key, value);
-        });
-      } else {
-        for (const key of Object.keys(options.data)) {
-          form.append(key, options.data[key]);
-        }
-      }
-      output.body = form;
-      const headers = new Headers(output.headers);
-      headers.delete('content-type'); // content-type will be set by `window.fetch` to includy boundary
-      output.headers = headers;
-    } else if (type.includes('application/json') || typeof options.data === 'object') {
-      output.body = JSON.stringify(options.data);
-    }
-    return output;
-  };
-  // WEB IMPLEMENTATION
-  class CapacitorHttpPluginWeb extends WebPlugin {
-    /**
-     * Perform an Http request given a set of options
-     * @param options Options to build the HTTP request
-     */
-    async request(options) {
-      const requestInit = buildRequestInit(options, options.webFetchExtra);
-      const urlParams = buildUrlParams(options.params, options.shouldEncodeUrlParams);
-      const url = urlParams ? "".concat(options.url, "?").concat(urlParams) : options.url;
-      const response = await fetch(url, requestInit);
-      const contentType = response.headers.get('content-type') || '';
-      // Default to 'text' responseType so no parsing happens
-      let _ref3 = response.ok ? options : {},
-        _ref3$responseType = _ref3.responseType,
-        responseType = _ref3$responseType === void 0 ? 'text' : _ref3$responseType;
-      // If the response content-type is json, force the response to be json
-      if (contentType.includes('application/json')) {
-        responseType = 'json';
-      }
-      let data;
-      let blob;
-      switch (responseType) {
-        case 'arraybuffer':
-        case 'blob':
-          blob = await response.blob();
-          data = await readBlobAsBase64(blob);
-          break;
-        case 'json':
-          data = await response.json();
-          break;
-        case 'document':
-        case 'text':
-        default:
-          data = await response.text();
-      }
-      // Convert fetch headers to Capacitor HttpHeaders
-      const headers = {};
-      response.headers.forEach((value, key) => {
-        headers[key] = value;
-      });
-      return {
-        data,
-        headers,
-        status: response.status,
-        url: response.url
-      };
-    }
-    /**
-     * Perform an Http GET request given a set of options
-     * @param options Options to build the HTTP request
-     */
-    async get(options) {
-      return this.request(Object.assign(Object.assign({}, options), {
-        method: 'GET'
-      }));
-    }
-    /**
-     * Perform an Http POST request given a set of options
-     * @param options Options to build the HTTP request
-     */
-    async post(options) {
-      return this.request(Object.assign(Object.assign({}, options), {
-        method: 'POST'
-      }));
-    }
-    /**
-     * Perform an Http PUT request given a set of options
-     * @param options Options to build the HTTP request
-     */
-    async put(options) {
-      return this.request(Object.assign(Object.assign({}, options), {
-        method: 'PUT'
-      }));
-    }
-    /**
-     * Perform an Http PATCH request given a set of options
-     * @param options Options to build the HTTP request
-     */
-    async patch(options) {
-      return this.request(Object.assign(Object.assign({}, options), {
-        method: 'PATCH'
-      }));
-    }
-    /**
-     * Perform an Http DELETE request given a set of options
-     * @param options Options to build the HTTP request
-     */
-    async delete(options) {
-      return this.request(Object.assign(Object.assign({}, options), {
-        method: 'DELETE'
-      }));
-    }
-  }
-  registerPlugin('CapacitorHttp', {
-    web: () => new CapacitorHttpPluginWeb()
-  });
-  /******** END HTTP PLUGIN ********/
-  /******** SYSTEM BARS PLUGIN ********/
-  /**
-   * Available status bar styles.
-   */
-  var SystemBarsStyle;
-  (function (SystemBarsStyle) {
-    /**
-     * Light system bar content on a dark background.
-     *
-     * @since 8.0.0
-     */
-    SystemBarsStyle["Dark"] = "DARK";
-    /**
-     * For dark system bar content on a light background.
-     *
-     * @since 8.0.0
-     */
-    SystemBarsStyle["Light"] = "LIGHT";
-    /**
-     * The style is based on the device appearance or the underlying content.
-     * If the device is using Dark mode, the system bars content will be light.
-     * If the device is using Light mode, the system bars content will be dark.
-     *
-     * @since 8.0.0
-     */
-    SystemBarsStyle["Default"] = "DEFAULT";
-  })(SystemBarsStyle || (SystemBarsStyle = {}));
-  /**
-   * Available system bar types.
-   */
-  var SystemBarType;
-  (function (SystemBarType) {
-    /**
-     * The top status bar on both Android and iOS.
-     *
-     * @since 8.0.0
-     */
-    SystemBarType["StatusBar"] = "StatusBar";
-    /**
-     * The navigation bar (or gesture bar on iOS) on both Android and iOS.
-     *
-     * @since 8.0.0
-     */
-    SystemBarType["NavigationBar"] = "NavigationBar";
-  })(SystemBarType || (SystemBarType = {}));
-  class SystemBarsPluginWeb extends WebPlugin {
-    async setStyle() {
-      this.unavailable('not available for web');
-    }
-    async setAnimation() {
-      this.unavailable('not available for web');
-    }
-    async show() {
-      this.unavailable('not available for web');
-    }
-    async hide() {
-      this.unavailable('not available for web');
-    }
-  }
-  registerPlugin('SystemBars', {
-    web: () => new SystemBarsPluginWeb()
-  });
-
-  const App = registerPlugin('App', {
-    web: () => Promise.resolve().then(function () { return web; }).then(m => new m.AppWeb())
-  });
-
-  var index = /*#__PURE__*/Object.freeze({
-    __proto__: null,
-    App: App
-  });
 
   class AppWeb extends WebPlugin {
     constructor() {
@@ -13141,14 +14090,6 @@ var APP_com_domain_app_ZappingStream = (function () {
     async minimizeApp() {
       throw this.unimplemented('Not implemented on web.');
     }
-    async toggleBackButtonHandler() {
-      throw this.unimplemented('Not implemented on web.');
-    }
-    async getAppLanguage() {
-      return {
-        value: navigator.language.split('-')[0].toLowerCase()
-      };
-    }
   }
 
   var web = /*#__PURE__*/Object.freeze({
@@ -13156,7 +14097,7 @@ var APP_com_domain_app_ZappingStream = (function () {
     AppWeb: AppWeb
   });
 
-  return index$1;
+  return index;
 
 })();
 //# sourceMappingURL=appBundle.js.map
